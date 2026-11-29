@@ -18,7 +18,12 @@ jobs:
       - run: dotnet tool restore
       - run: dotnet restore backend/MealApp.Tests/MealApp.Tests.csproj --locked-mode
       - run: dotnet test backend/MealApp.Tests/MealApp.Tests.csproj -c Release --no-restore
-      - run: dotnet ef migrations has-pending-model-changes --project backend/MealApp.csproj --configuration Release --no-build
+      - name: Check for missing EF Core migrations
+        # The EF tool starts Program.cs, which requires a JWT secret. This throwaway value is only
+        # used to build the model for this check; it never signs tokens and is not a real secret.
+        env:
+          Jwt__Secret: ci-design-time-only-not-a-real-secret-0123456789abcdef
+        run: dotnet ef migrations has-pending-model-changes --project backend/MealApp.csproj --configuration Release --no-build
       - run: dotnet publish backend/MealApp.csproj -c Release --no-restore -o /tmp/mealapp-publish /p:UseAppHost=false
       - run: dotnet list backend/MealApp.Tests/MealApp.Tests.csproj package --vulnerable --include-transitive
       - name: Verify production container and SQL migrations
