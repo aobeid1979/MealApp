@@ -2,6 +2,18 @@
 
 MealApp has an ASP.NET Core Web API backend and a Next.js frontend.
 
+The backend and its tests target **.NET 10 LTS**. Install SDK **10.0.404** (or a
+newer 10.0.4xx patch permitted by `global.json`). The deployment image uses ASP.NET
+Core **10.0.15**. Keep runtime images, pinned Microsoft packages, the SDK and EF tool
+on current servicing patches; .NET 10 support ends November 14, 2028.
+
+From the repository root, run `dotnet tool restore` and
+`dotnet restore backend/MealApp.Tests/MealApp.Tests.csproj --locked-mode` before
+building. If using the workspace-local SDK installed in `.dotnet`, add that directory
+to your terminal's PATH first, for example `$env:PATH = "$PWD\.dotnet;$env:PATH"` in
+PowerShell. This SDK is ignored by Git and is not included in a fresh clone.
+See [DEPLOYMENT.md](DEPLOYMENT.md) for container/migration verification.
+
 ## Local Secret Setup
 
 Sensitive backend values should not be committed in `appsettings.json`.

@@ -1,5 +1,12 @@
 bin/
 obj/
+**/bin/
+**/obj/
+**/data-protection-keys/
+**/TestResults/
+**/*build*output/
+secrets.json
+*.env
 .vs/
 .dotnet/
 build-check-output/

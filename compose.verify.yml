@@ -1,0 +1,45 @@
+# Isolated deployment test only. Never point this stack at a real database.
+x-backend-environment: &backend-environment
+  ASPNETCORE_ENVIRONMENT: Production
+  ConnectionStrings__DefaultConnection: "Server=db;Database=MealAppVerify;User Id=sa;Password=${MEALAPP_VERIFY_SQL_PASSWORD:?Run scripts/verify-backend-deployment.ps1};Encrypt=True;TrustServerCertificate=True"
+  Jwt__Secret: "${MEALAPP_VERIFY_JWT_SECRET:?Run scripts/verify-backend-deployment.ps1}"
+  Jwt__Issuer: MealAppVerify
+  Jwt__Audience: MealAppVerify
+  AdminUser__Email: deploy-check@example.invalid
+  AdminUser__Password: "${MEALAPP_VERIFY_ADMIN_PASSWORD:?Run scripts/verify-backend-deployment.ps1}"
+  Cors__AllowedOrigins__0: http://localhost:3000
+  SeedSampleData: "false"
+  EmailVerification__Enabled: "false"
+  Agent__Enabled: "false"
+
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: "${MEALAPP_VERIFY_SQL_PASSWORD}"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' -b -o /dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 36
+      start_period: 20s
+  migrate:
+    build:
+      context: ./backend
+      target: migrations
+    environment: *backend-environment
+    depends_on:
+      db:
+        condition: service_healthy
+  backend:
+    build:
+      context: ./backend
+      target: final
+    environment: *backend-environment
+    ports:
+      - "127.0.0.1::10000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
