@@ -26,6 +26,58 @@ If the admin user already exists, the app will not create a duplicate.
 
 ## Environment Variable Alternative
 
+Email verification is disabled in local Development. Existing unverified accounts
+can log in with their email and password, and new registrations do not require a code.
+The optional verification flow can be enabled with `EmailVerification__Enabled=true`.
+
+### Send verification emails with Brevo
+
+Create and verify a sender in Brevo, then generate an API key with transactional
+email sending permission. From the `backend` folder, configure local User Secrets:
+
+```powershell
+dotnet user-secrets set "Brevo:ApiKey" "YOUR_BREVO_API_KEY"
+dotnet user-secrets set "Brevo:SenderEmail" "YOUR_VERIFIED_SENDER_EMAIL"
+dotnet user-secrets set "Brevo:SenderName" "MealApp"
+dotnet user-secrets set "EmailVerification:Provider" "Brevo"
+dotnet user-secrets set "EmailVerification:Enabled" "true"
+```
+
+Keep the API key out of chat, source files and commits. Restart the backend after
+configuration. Register with an inbox you control, open `/verify-email`, and enter
+the received code. For an existing unverified account, use the resend-code option.
+Check spam and Brevo transactional logs if a message does not arrive. API acceptance
+does not guarantee inbox delivery. Brevo may require account activation or review.
+
+For deployment, configure `Brevo__ApiKey`, `Brevo__SenderEmail`,
+`Brevo__SenderName`, `EmailVerification__Provider=Brevo`, and
+`EmailVerification__Enabled=true` in the host's secret/environment settings.
+The default provider is `Console`; selecting Brevo validates its required settings
+at startup and sends through the Brevo API without logging codes.
+
+### Support delivery
+
+`POST /api/support` sends validated submissions through Brevo using the same
+`Brevo:ApiKey`, `Brevo:SenderEmail` and `Brevo:SenderName` settings. Support delivery
+works independently of the email-verification toggle. By default, messages go to
+`Brevo:SenderEmail`. To choose another support inbox, run from `backend`:
+
+```powershell
+dotnet user-secrets set "Support:RecipientEmail" "your-support-inbox@example.com"
+```
+
+In production use `Support__RecipientEmail`. Restart the backend after changing
+settings. Messages contain the description and contact details, with Reply-To set
+when an email is available. Signed-in submissions use account contact details.
+JPG/PNG screenshots are attached directly; WEBP screenshots are attached inside a
+ZIP because Brevo does not list WEBP among supported attachment extensions.
+
+A successful response means Brevo accepted the message, not confirmed inbox delivery.
+Requests are not stored in the application database and are not automatically retried.
+On missing configuration, rejection or timeout, the API returns 503 and the form
+keeps the user's input for retry. To verify delivery, submit a test through Support
+and check the destination inbox/spam and Brevo transactional logs.
+
 You can also set secrets with environment variables.
 
 PowerShell:

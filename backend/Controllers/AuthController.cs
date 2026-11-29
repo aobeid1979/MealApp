@@ -39,7 +39,7 @@ public class AuthController : ApiControllerBase
         _logger = logger;
     }
 
-    // Turned on with "EmailVerification:Enabled" (on in Development, off by default elsewhere).
+    // Optional email verification is enabled only when "EmailVerification:Enabled" is true.
     private bool EmailVerificationEnabled => _configuration.GetValue<bool>("EmailVerification:Enabled");
 
     [HttpPost("register")]

@@ -19,6 +19,41 @@ public class EmailVerificationTests
     private const string Password = "Pass123$";
 
     [Fact]
+    public async Task VerificationDisabled_ExistingUnverifiedAccountCanLoginOnlyWithCorrectPassword()
+    {
+        await using var baseFactory = new MealAppApiFactory();
+        await using var factory = baseFactory.WithWebHostBuilder(builder =>
+            builder.ConfigureAppConfiguration((_, config) =>
+                config.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["EmailVerification:Enabled"] = "false"
+                })));
+        var client = factory.CreateClient();
+        var email = CreateEmail();
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var user = new ApplicationUser
+            {
+                UserName = email,
+                Email = email,
+                Name = "Existing User",
+                EmailConfirmed = false
+            };
+            Assert.True((await userManager.CreateAsync(user, Password)).Succeeded);
+        }
+
+        var wrongPassword = await client.PostAsJsonAsync("/api/auth/login", new { email, password = "WrongPass123$" });
+        Assert.Equal(HttpStatusCode.Unauthorized, wrongPassword.StatusCode);
+
+        var login = await LoginAsync(client, email);
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        using var json = JsonDocument.Parse(await login.Content.ReadAsStringAsync());
+        Assert.False(string.IsNullOrWhiteSpace(json.RootElement.GetProperty("result").GetProperty("token").GetString()));
+    }
+
+    [Fact]
     public async Task Register_DayBeforeEighteenthBirthday_IsRejected()
     {
         await using var factory = new MealAppApiFactory();

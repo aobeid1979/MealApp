@@ -22,6 +22,7 @@ node_modules/
 /import/LivsmedelsDB_202609111026.xlsx
 
 # Local secrets / certificates
+API KEY.txt
 secrets.json
 *.pem
 *.key

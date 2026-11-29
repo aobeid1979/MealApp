@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
+import { requestLogin } from "@/lib/login-request";
 import {
   clearRedirectPath,
   getRedirectPath,
@@ -48,13 +49,16 @@ export default function LoginPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isSubmitting) return;
     setMessage(null);
 
-    const trimmedEmail = email.trim();
+    const fields = new FormData(event.currentTarget);
+    const trimmedEmail = String(fields.get("email") ?? "").trim();
+    const submittedPassword = String(fields.get("password") ?? "");
 
     // We validate here instead of relying on the browser's built-in popup,
     // which is easy to miss and made the login look like it did nothing.
-    if (!trimmedEmail || !password) {
+    if (!trimmedEmail || !submittedPassword) {
       setMessage("Please enter both your email and your password.");
       return;
     }
@@ -65,31 +69,15 @@ export default function LoginPage() {
     }
 
     if (!API_URL) {
-      setMessage("The app is not configured: NEXT_PUBLIC_API_URL is missing in frontend/.env.local. Restart the frontend after setting it.");
+      setMessage("Login is temporarily unavailable. Please contact the app administrator.");
       return;
     }
 
     setIsSubmitting(true);
 
     try {
-      const response = await fetch(`${API_URL}/api/auth/login`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          email: trimmedEmail,
-          password
-        })
-      });
-
-      let data: ApiResponse<LoginResult> | null = null;
-
-      try {
-        data = (await response.json()) as ApiResponse<LoginResult>;
-      } catch {
-        throw new Error("Unable to connect to the server. Please try again.");
-      }
+      const { response, data }: { response: Response; data: ApiResponse<LoginResult> | null } =
+        await requestLogin(API_URL, trimmedEmail, submittedPassword);
 
       // 403 = correct password, but the email is not verified yet: go enter the code.
       if (response.status === 403) {

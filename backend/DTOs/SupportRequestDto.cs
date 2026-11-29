@@ -6,9 +6,11 @@ namespace MealApp.DTOs;
 public class SupportRequestDto
 {
     [Required]
+    [StringLength(200)]
     public string Title { get; set; } = string.Empty;
 
     [Required]
+    [StringLength(10000)]
     public string Description { get; set; } = string.Empty;
 
     public string? Name { get; set; }

@@ -58,8 +58,28 @@ builder.Services.AddHttpClient<IAgentModelClient, OllamaModelClient>(client => c
     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddScoped<AgentChatService>();
 builder.Services.AddScoped<AgentConversationService>();
-// Writes verification codes to the console. Replace with a real email sender later.
-builder.Services.AddScoped<IVerificationCodeSender, ConsoleVerificationCodeSender>();
+var emailProvider = builder.Configuration["EmailVerification:Provider"] ?? "Console";
+builder.Services.AddHttpClient<ISupportEmailSender, BrevoSupportEmailSender>(client =>
+    client.Timeout = TimeSpan.FromSeconds(15))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+if (emailProvider.Equals("Brevo", StringComparison.OrdinalIgnoreCase))
+{
+    builder.Services.AddOptions<BrevoEmailOptions>()
+        .Bind(builder.Configuration.GetSection("Brevo"))
+        .ValidateDataAnnotations()
+        .ValidateOnStart();
+    builder.Services.AddHttpClient<IVerificationCodeSender, BrevoVerificationCodeSender>(client =>
+        client.Timeout = TimeSpan.FromSeconds(15))
+        .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+}
+else if (emailProvider.Equals("Console", StringComparison.OrdinalIgnoreCase))
+{
+    builder.Services.AddScoped<IVerificationCodeSender, ConsoleVerificationCodeSender>();
+}
+else
+{
+    throw new InvalidOperationException("EmailVerification:Provider must be Console or Brevo.");
+}
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlServer(
         builder.Configuration.GetConnectionString("DefaultConnection"),

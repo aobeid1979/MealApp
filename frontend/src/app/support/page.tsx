@@ -268,6 +268,7 @@ export default function SupportPage() {
             </label>
             <input
               id="support-title"
+              maxLength={200}
               name="title"
               type="text"
               value={title}
@@ -288,6 +289,7 @@ export default function SupportPage() {
             </label>
             <textarea
               id="support-description"
+              maxLength={10000}
               name="description"
               rows={7}
               value={description}

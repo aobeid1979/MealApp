@@ -1,5 +1,6 @@
 using MealApp.DTOs;
 using MealApp.Models;
+using MealApp.Services.Email;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -29,10 +30,14 @@ public class SupportController : ApiControllerBase
     };
 
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly ISupportEmailSender _sender;
+    private readonly ILogger<SupportController> _logger;
 
-    public SupportController(UserManager<ApplicationUser> userManager)
+    public SupportController(UserManager<ApplicationUser> userManager, ISupportEmailSender sender, ILogger<SupportController> logger)
     {
         _userManager = userManager;
+        _sender = sender;
+        _logger = logger;
     }
 
     [HttpPost]
@@ -60,7 +65,27 @@ public class SupportController : ApiControllerBase
             });
         }
 
-        // Delivery is unavailable. Do not acknowledge or store a request as sent.
+        try
+        {
+            await _sender.SendAsync(new SupportEmail(
+                requestDto.Title.Trim(), requestDto.Description.Trim(),
+                user is not null ? user.Name : requestDto.Name?.Trim(),
+                user is not null ? user.Email : requestDto.Email?.Trim(),
+                user is not null ? user.PhoneNumber : requestDto.Phone?.Trim(),
+                user?.Id, requestDto.Image), HttpContext.RequestAborted);
+            return Ok(new { Message = "Your support request has been sent successfully." });
+        }
+        catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or OperationCanceledException)
+        {
+            // Log only the error type and status; support text and contact details are private.
+            _logger.LogError("Support delivery failed ({ErrorType}, HTTP {StatusCode}). Check Brevo credentials, sender status and quota.",
+                exception.GetType().Name, (exception as HttpRequestException)?.StatusCode);
+        }
+
         return StatusCode(StatusCodes.Status503ServiceUnavailable, new ApiResponse
         {
             IsSuccess = false,
