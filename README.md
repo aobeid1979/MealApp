@@ -9,9 +9,10 @@ on current servicing patches; .NET 10 support ends November 14, 2028.
 
 From the repository root, run `dotnet tool restore` and
 `dotnet restore backend/MealApp.Tests/MealApp.Tests.csproj --locked-mode` before
-building. If using the workspace-local SDK installed in `.dotnet`, add that directory
-to your terminal's PATH first, for example `$env:PATH = "$PWD\.dotnet;$env:PATH"` in
-PowerShell. This SDK is ignored by Git and is not included in a fresh clone.
+building. `global.json` searches the workspace-local `.dotnet` SDK first, then the
+system installation. This automatic lookup requires a .NET 10 or newer `dotnet`
+host. For an older host, use `.\.dotnet\dotnet.exe` directly or install the current
+SDK system-wide. The local SDK is ignored by Git and is not included in a fresh clone.
 See [DEPLOYMENT.md](DEPLOYMENT.md) for container/migration verification.
 
 ## Local Secret Setup

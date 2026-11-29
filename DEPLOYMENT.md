@@ -20,9 +20,11 @@ host's runtime stack as .NET 10. Hosts that do not offer it should use the conta
 Update image tags, package pins, lock files and tool versions together on servicing
 releases, then rerun the validation commands below.
 
-This workspace has an ignored `.dotnet` SDK installation. In PowerShell at the
-repository root, `$env:PATH = "$PWD\.dotnet;$env:PATH"` selects it for the current
-terminal. On a fresh machine, install the SDK from Microsoft's .NET download page.
+This workspace has an ignored `.dotnet` SDK installation. `global.json` automatically
+searches that directory before the system installation when the `dotnet` host is
+version 10 or newer. Normal `dotnet` commands therefore work without a PATH change.
+For an older host, use `.\.dotnet\dotnet.exe` directly. On a fresh machine, install
+the SDK from Microsoft's .NET download page. Restart the IDE if it cached an SDK error.
 
 ## Required Backend Environment Variables
 
