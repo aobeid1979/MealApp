@@ -34,8 +34,7 @@ public class AgentConversationsController(
         {
             // Log the real cause (for example a missing database table) so it shows in the backend console.
             logger.LogError(exception, "Agent conversation request failed.");
-            return StatusCode(503, new ApiResponse { IsSuccess = false, StatusCode = 503,
-                ErrorMessages = ["Unable to access conversations. Please try again."] });
+            return ApiError(StatusCodes.Status503ServiceUnavailable, "Unable to access conversations. Please try again.");
         }
     }
 }

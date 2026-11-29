@@ -3,19 +3,9 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useState } from "react";
+import { authApi } from "@/features/account/api";
 
-type MessageResult = {
-  message: string;
-};
 
-type ApiResponse<T> = {
-  isSuccess: boolean;
-  result: T;
-  errorMessages: string[];
-  statusCode: number;
-};
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
 export default function VerifyEmailPage() {
   return (
@@ -43,37 +33,6 @@ function VerifyEmailForm() {
     setIsError(error);
   }
 
-  async function postToAuth(path: string, body: object) {
-    if (!API_URL) {
-      throw new Error("The app is not configured: NEXT_PUBLIC_API_URL is missing.");
-    }
-
-    let response: Response;
-
-    try {
-      response = await fetch(`${API_URL}/api/auth/${path}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body)
-      });
-    } catch {
-      throw new Error("Unable to connect to the server. Please try again.");
-    }
-
-    let data: ApiResponse<MessageResult> | null = null;
-
-    try {
-      data = (await response.json()) as ApiResponse<MessageResult>;
-    } catch {
-      throw new Error("The server returned an invalid response. Please try again.");
-    }
-
-    if (!data?.isSuccess || !response.ok) {
-      throw new Error(data?.errorMessages?.join(" ") || "Something went wrong. Please try again.");
-    }
-
-    return data.result.message;
-  }
 
   async function handleVerify(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -94,7 +53,7 @@ function VerifyEmailForm() {
     setMessage(null);
 
     try {
-      const resultMessage = await postToAuth("verify-email", { email: trimmedEmail, code: trimmedCode });
+      const resultMessage = (await authApi.verifyEmail(trimmedEmail, trimmedCode)).message;
       showMessage(`${resultMessage} Taking you to the login page...`, false);
       setTimeout(() => router.push("/login"), 2000);
     } catch (error) {
@@ -116,7 +75,7 @@ function VerifyEmailForm() {
     setMessage(null);
 
     try {
-      showMessage(await postToAuth("resend-verification-code", { email: trimmedEmail }), false);
+      showMessage((await authApi.resendVerificationCode(trimmedEmail)).message, false);
     } catch (error) {
       showMessage(error instanceof Error ? error.message : "Could not send a new code.", true);
     } finally {

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { FormEvent, useState } from "react";
+import { getApiBaseUrl, type ApiResponse } from "@/lib/api/client";
 import { requestLogin } from "@/lib/login-request";
 import {
   clearRedirectPath,
@@ -18,14 +19,8 @@ type LoginResult = {
   token: string;
 };
 
-type ApiResponse<T> = {
-  isSuccess: boolean;
-  result: T;
-  errorMessages: string[];
-  statusCode: number;
-};
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
+const API_URL = getApiBaseUrl();
 
 // Only follow redirects to pages inside this app, and never back to login/register
 // (that would make a successful login look like "nothing happened").

@@ -1,8 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useRef, useState } from "react";
-import { getEmail, getName, getValidToken, setRedirectPath } from "@/lib/auth";
+import { FormEvent, useRef, useState } from "react";
+import { getErrorMessage } from "@/lib/api/client";
+import { setRedirectPath } from "@/lib/auth";
+import { useSession } from "@/lib/use-session";
+import { supportApi } from "@/features/account/api";
 
 type SupportErrors = {
   title?: string;
@@ -12,24 +15,14 @@ type SupportErrors = {
   contact?: string;
 };
 
-type ApiResponse<T> = {
-  isSuccess: boolean;
-  result: T;
-  errorMessages: string[];
-  statusCode: number;
-};
 
-type SupportResponse = {
-  message: string;
-};
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
 export default function SupportPage() {
   const imageInputRef = useRef<HTMLInputElement>(null);
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [userName, setUserName] = useState<string | null>(null);
-  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const { session } = useSession();
+  const isLoggedIn = session !== null;
+  const userName = session?.name ?? null;
+  const userEmail = session?.email ?? null;
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [guestName, setGuestName] = useState("");
@@ -40,20 +33,6 @@ export default function SupportPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  useEffect(() => {
-    const token = getValidToken();
-
-    if (!token) {
-      return;
-    }
-
-    // Auth storage is available only after the page mounts in the browser.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setIsLoggedIn(true);
-    setUserName(getName());
-    setUserEmail(getEmail());
-  }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -99,30 +78,7 @@ export default function SupportPage() {
         }
       }
 
-      const token = getValidToken();
-      const headers = new Headers();
-
-      if (token) {
-        headers.set("Authorization", "Bearer " + token);
-      }
-
-      const response = await fetch(`${API_URL}/api/support`, {
-        method: "POST",
-        headers,
-        body: formData
-      });
-
-      let data: ApiResponse<SupportResponse> | null = null;
-
-      try {
-        data = (await response.json()) as ApiResponse<SupportResponse>;
-      } catch {
-        throw new Error("Unable to read the server response. Please try again.");
-      }
-
-      if (!data.isSuccess || !response.ok) {
-        throw new Error(data.errorMessages?.[0] ?? "Support request could not be sent.");
-      }
+      await supportApi.send(formData);
 
       setTitle("");
       setDescription("");
@@ -141,13 +97,7 @@ export default function SupportPage() {
       setErrors({});
       setMessage("Your support request has been sent successfully.");
     } catch (error) {
-      setApiError(
-        error instanceof TypeError
-          ? "Unable to connect to the server. Please try again."
-          : error instanceof Error
-            ? error.message
-            : "Support request could not be sent."
-      );
+      setApiError(getErrorMessage(error, "Support request could not be sent."));
     } finally {
       setIsSubmitting(false);
     }

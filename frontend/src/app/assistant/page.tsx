@@ -1,8 +1,12 @@
 "use client";
 
-import AgentAccess from "@/components/AgentAccess";
 import AgentConversations from "@/components/AgentConversations";
+import ProtectedPage from "@/components/ProtectedPage";
 
 export default function AssistantPage() {
-  return <AgentAccess><AgentConversations /></AgentAccess>;
+  return (
+    <ProtectedPage roles={["User", "Admin"]}>
+      <AgentConversations />
+    </ProtectedPage>
+  );
 }

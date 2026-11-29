@@ -1,57 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Account, accountRequest } from "@/lib/account";
+import { Account, accountRequest } from "@/features/account/api";
 import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
-import { getValidToken, setRedirectPath } from "@/lib/auth";
-import { loadFavoriteRecipeIds } from "@/lib/favorites";
+import { getErrorMessage } from "@/lib/api/client";
+import type { RecipeDetails, RecipeDetailsIngredient as RecipeIngredient } from "@/lib/api/types";
+import { setRedirectPath } from "@/lib/auth";
+import { useSession } from "@/lib/use-session";
+import { mealPlanApi } from "@/features/meal-plan/api";
+import { recipeDetailsApi } from "@/features/recipes/api";
+import { useFavoriteRecipes } from "@/features/recipes/useFavoriteRecipes";
 
-type RecipeDetails = {
-  id: number;
-  title: string;
-  description: string | null;
-  imageUrl: string | null;
-  preparationTimeMinutes: number;
-  cookingTimeMinutes: number;
-  servings: number;
-  categoryId: number;
-  categoryName: string | null;
-  ingredients: RecipeIngredient[];
-  steps: RecipeStep[];
-  tools: RecipeTool[];
-};
 
-type RecipeIngredient = {
-  ingredientId: number;
-  ingredientName: string | null;
-  quantity: number;
-  unitId: number;
-  unitName: string | null;
-  unitShortName: string | null;
-};
 
-type RecipeStep = {
-  id: number;
-  recipeId: number;
-  stepNumber: number;
-  instruction: string;
-};
 
-type RecipeTool = {
-  id: number;
-  recipeId: number;
-  name: string;
-};
 
-type ApiResponse<T> = {
-  isSuccess: boolean;
-  result: T;
-  errorMessages: string[];
-  statusCode: number;
-};
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
 function getTodayDateInputValue() {
   const today = new Date();
@@ -67,6 +31,7 @@ export default function RecipeDetailsPage() {
   const router = useRouter();
   const pathname = usePathname();
   const id = params.id;
+  const { status } = useSession();
 
   const [recipe, setRecipe] = useState<RecipeDetails | null>(null);
   const [ingredients, setIngredients] = useState<RecipeIngredient[]>([]);
@@ -81,64 +46,34 @@ export default function RecipeDetailsPage() {
   const [mealPlanServings, setMealPlanServings] = useState(1);
   const [mealPlanValidationErrors, setMealPlanValidationErrors] = useState<string[]>([]);
   const [favoriteMessage, setFavoriteMessage] = useState<string | null>(null);
-  const [isFavorite, setIsFavorite] = useState(false);
-  const [isTogglingFavorite, setIsTogglingFavorite] = useState(false);
+  const favorites = useFavoriteRecipes(setFavoriteMessage);
+  const isFavorite = favorites.favoriteIds.has(Number(id));
+  const isTogglingFavorite = favorites.pendingRecipeId === Number(id);
 
   useEffect(() => {
     async function fetchRecipeDetails() {
       try {
-        const response = await fetch(
-          `${API_URL}/api/recipe/${id}/details`
-        );
-        const data = (await response.json()) as ApiResponse<RecipeDetails>;
-
-        if (!data.isSuccess || !response.ok) {
-          throw new Error(
-            data.errorMessages?.[0] ?? "Recipe details could not be loaded."
-          );
-        }
-
-        const account = getValidToken() ? await accountRequest<Account>().catch(() => null) : null;
-        const servings = account?.preferences.defaultServings ?? Math.max(1, data.result.servings);
-        setRecipe(data.result);
-        setIngredients(data.result.ingredients);
+        const details = await recipeDetailsApi.get(id);
+        // Signed-in users may have chosen a default number of servings.
+        const account = status === "authenticated" ? await accountRequest<Account>().catch(() => null) : null;
+        const servings = account?.preferences.defaultServings ?? Math.max(1, details.servings);
+        setRecipe(details);
+        setIngredients(details.ingredients);
         setSelectedServings(servings);
         setMealPlanServings(servings);
       } catch (error) {
-        setErrorMessage(
-          error instanceof Error
-            ? error.message
-            : "Recipe details could not be loaded."
-        );
+        setErrorMessage(getErrorMessage(error, "Recipe details could not be loaded."));
       } finally {
         setIsLoading(false);
       }
     }
 
-    fetchRecipeDetails();
-  }, [id]);
-
-  useEffect(() => {
-    async function fetchFavoriteState() {
-      const token = getValidToken();
-
-      if (!token) {
-        setIsFavorite(false);
-        return;
-      }
-
-      try {
-        const favoriteRecipeIds = await loadFavoriteRecipeIds(token);
-        setIsFavorite(favoriteRecipeIds.has(Number(id)));
-      } catch (error) {
-        setFavoriteMessage(
-          error instanceof Error ? error.message : "Favorite status could not be loaded."
-        );
-      }
+    if (status === "loading") {
+      return;
     }
 
-    fetchFavoriteState();
-  }, [id]);
+    fetchRecipeDetails();
+  }, [id, status]);
 
   useEffect(() => {
     if (!recipe) {
@@ -147,24 +82,10 @@ export default function RecipeDetailsPage() {
 
     async function fetchPreview() {
       try {
-        const response = await fetch(
-          `${API_URL}/api/recipe/${id}/preview?servings=${selectedServings}`
-        );
-        const data = (await response.json()) as ApiResponse<RecipeDetails>;
-
-        if (!data.isSuccess || !response.ok) {
-          throw new Error(
-            data.errorMessages?.[0] ?? "Ingredient quantities could not be updated."
-          );
-        }
-
-        setIngredients(data.result.ingredients);
+        const preview = await recipeDetailsApi.preview(id, selectedServings);
+        setIngredients(preview.ingredients);
       } catch (error) {
-        setErrorMessage(
-          error instanceof Error
-            ? error.message
-            : "Ingredient quantities could not be updated."
-        );
+        setErrorMessage(getErrorMessage(error, "Ingredient quantities could not be updated."));
       }
     }
 
@@ -198,9 +119,7 @@ export default function RecipeDetailsPage() {
       return;
     }
 
-    const token = getValidToken();
-
-    if (!token) {
+    if (status !== "authenticated") {
       setRedirectPath(pathname);
       router.push("/login");
       return;
@@ -248,100 +167,25 @@ export default function RecipeDetailsPage() {
     }
 
     try {
-      const token = getValidToken();
-
-      if (!token) {
-        setRedirectPath(pathname);
-        router.push("/login");
-        return;
-      }
-
       setIsAddingToMealPlan(true);
-
-      const response = await fetch(`${API_URL}/api/mealplan`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: "Bearer " + token
-        },
-        body: JSON.stringify({
-          recipeId: recipe.id,
-          servings: mealPlanServings,
-          plannedDate
-        })
-      });
-
-      const data = (await response.json()) as ApiResponse<unknown>;
-
-      if (!data.isSuccess || !response.ok) {
-        throw new Error(
-          data.errorMessages?.[0] ?? "Recipe could not be added to meal plan."
-        );
-      }
-
+      await mealPlanApi.add({ recipeId: recipe.id, servings: mealPlanServings, plannedDate });
       setMealPlanMessage("Recipe added to meal plan.");
       setWasAddedToMealPlan(true);
       setIsMealPlanDialogOpen(false);
     } catch (error) {
-      setMealPlanMessage(
-        error instanceof Error
-          ? error.message
-          : "Recipe could not be added to meal plan."
-      );
+      setMealPlanMessage(getErrorMessage(error, "Recipe could not be added to meal plan."));
     } finally {
       setIsAddingToMealPlan(false);
     }
   }
 
-  async function handleToggleFavorite() {
+  function handleToggleFavorite() {
     if (!recipe) {
       return;
     }
 
     setFavoriteMessage(null);
-    setIsTogglingFavorite(true);
-
-    try {
-      const token = getValidToken();
-
-      if (!token) {
-        setRedirectPath(pathname);
-        router.push("/login");
-        return;
-      }
-
-      const response = await fetch(
-        `${API_URL}/api/favoriterecipe/${recipe.id}`,
-        {
-          method: isFavorite ? "DELETE" : "POST",
-          headers: {
-            Authorization: "Bearer " + token
-          }
-        }
-      );
-
-      const data = (await response.json()) as ApiResponse<unknown>;
-
-      if (!data.isSuccess || !response.ok) {
-        throw new Error(
-          data.errorMessages?.[0]
-          ?? (isFavorite
-            ? "Recipe could not be removed from favorites."
-            : "Recipe could not be added to favorites.")
-        );
-      }
-
-      setIsFavorite((currentIsFavorite) => !currentIsFavorite);
-      setFavoriteMessage(isFavorite ? "Recipe removed from favorites." : "Recipe saved.");
-    } catch (error) {
-      setFavoriteMessage(
-        error instanceof Error
-          ? error.message
-          : "Favorite status could not be updated."
-      );
-    } finally {
-      setIsTogglingFavorite(false);
-    }
+    void favorites.toggleFavorite(recipe.id);
   }
 
   return (

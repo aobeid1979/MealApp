@@ -2,33 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { getErrorMessage } from "@/lib/api/client";
+import type { Category, Recipe } from "@/lib/api/types";
+import { categoryApi } from "@/features/catalog/api";
+import { searchRecipes } from "@/features/recipes/api";
 
-type Recipe = {
-  id: number;
-  title: string;
-  description: string | null;
-  imageUrl: string | null;
-  preparationTimeMinutes: number;
-  cookingTimeMinutes: number;
-  servings: number;
-  categoryId: number;
-  categoryName: string | null;
-};
 
-type Category = {
-  id: number;
-  name: string;
-  description: string | null;
-};
 
-type ApiResponse<T> = {
-  isSuccess: boolean;
-  result: T;
-  errorMessages: string[];
-  statusCode: number;
-};
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
 const heroImageUrl =
   "https://images.unsplash.com/photo-1498837167922-ddd27525d352";
@@ -42,30 +22,11 @@ export default function Home() {
   useEffect(() => {
     async function loadHomeData() {
       try {
-        const [recipeResponse, categoryResponse] = await Promise.all([
-          fetch(`${API_URL}/api/recipe`),
-          fetch(`${API_URL}/api/category`)
-        ]);
-
-        const recipeData = (await recipeResponse.json()) as ApiResponse<Recipe[]>;
-        const categoryData = (await categoryResponse.json()) as ApiResponse<Category[]>;
-
-        if (!recipeData.isSuccess || !recipeResponse.ok) {
-          throw new Error(recipeData.errorMessages?.[0] ?? "Recipes could not be loaded.");
-        }
-
-        if (!categoryData.isSuccess || !categoryResponse.ok) {
-          throw new Error(
-            categoryData.errorMessages?.[0] ?? "Categories could not be loaded."
-          );
-        }
-
-        setRecipes(recipeData.result);
-        setCategories(categoryData.result);
+        const [loadedRecipes, loadedCategories] = await Promise.all([searchRecipes(), categoryApi.list()]);
+        setRecipes(loadedRecipes);
+        setCategories(loadedCategories);
       } catch (error) {
-        setErrorMessage(
-          error instanceof Error ? error.message : "Home page data could not be loaded."
-        );
+        setErrorMessage(getErrorMessage(error, "Home page data could not be loaded."));
       } finally {
         setIsLoading(false);
       }

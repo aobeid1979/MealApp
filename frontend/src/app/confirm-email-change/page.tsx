@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { accountRequest } from "@/lib/account";
-import { clearAuthSession, getValidToken } from "@/lib/auth";
+import { accountRequest } from "@/features/account/api";
+import { clearAuthSession, peekValidToken } from "@/lib/auth";
 
 export default function ConfirmEmailChangePage() {
   const credentials = useRef({ newEmail: "", token: "" });
@@ -19,7 +19,7 @@ export default function ConfirmEmailChangePage() {
   }, []);
   async function confirm() {
     if (busy || done) return;
-    if (!getValidToken()) { setMessage("Sign in with your current email first, then reopen the confirmation link from your email."); return; }
+    if (!peekValidToken()) { setMessage("Sign in with your current email first, then reopen the confirmation link from your email."); return; }
     if (!credentials.current.newEmail || !credentials.current.token) { setMessage("Open the confirmation link from your email. If it expired, request another from Profile."); return; }
     setBusy(true);
     try {

@@ -69,6 +69,8 @@ builder.Services.AddControllers()
 builder.Services.AddScoped<DataImportService>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<RecipeReadService>();
+builder.Services.AddScoped<MealApp.Services.Recipes.RecipeService>();
+builder.Services.AddScoped<MealApp.Services.ShoppingLists.ShoppingListService>();
 builder.Services.AddSingleton<ToolRegistry>();
 builder.Services.AddScoped<AgentToolExecutor>();
 builder.Services.AddSingleton<AgentToolPolicy>();

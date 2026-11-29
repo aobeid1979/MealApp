@@ -88,7 +88,7 @@ public class AccountController(UserManager<ApplicationUser> users, ApplicationDb
         catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or OperationCanceledException)
         {
             logger.LogError("Email change delivery failed ({ErrorType}, HTTP {StatusCode}).", exception.GetType().Name, (exception as HttpRequestException)?.StatusCode);
-            return StatusCode(503, new ApiResponse { StatusCode = 503, IsSuccess = false, ErrorMessages = ["The confirmation email could not be sent. Please try again later."] });
+            return ApiError(StatusCodes.Status503ServiceUnavailable, "The confirmation email could not be sent. Please try again later.");
         }
     }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { Account, accountRequest, syncAccountSession } from "@/lib/account";
+import { Account, accountRequest, syncAccountSession } from "@/features/account/api";
 import { clearAuthSession, clearRedirectPath } from "@/lib/auth";
 
 export default function AccountSettings({ account, onChange, onDeleted }: { account: Account; onChange: (account: Account) => void; onDeleted: () => void }) {

@@ -59,6 +59,17 @@ export function getValidToken() {
   return token;
 }
 
+// Like getValidToken, but never changes storage. Safe to call while React renders.
+export function peekValidToken() {
+  if (!isBrowser()) {
+    return null;
+  }
+
+  const token = sessionStorage.getItem("token");
+
+  return token && !isJwtExpired(token) ? token : null;
+}
+
 export function getTokenTimeRemaining(token: string) {
   const payload = decodeJwtPayload(token);
 
