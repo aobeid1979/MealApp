@@ -184,6 +184,9 @@ builder.Services.AddAuthentication(options =>
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
+    // Swashbuckle 10+ no longer adds a default "v1" document; without it /swagger/v1/swagger.json answers 404.
+    options.SwaggerDoc("v1", new OpenApiInfo { Title = "MealApp API", Version = "v1" });
+
     options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
         Name = "Authorization",
@@ -230,7 +233,8 @@ app.UseMiddleware<GlobalExceptionMiddleware>();
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
-    app.UseSwaggerUI();
+    // An absolute path, so the page finds the document whether it is opened as /swagger or /swagger/.
+    app.UseSwaggerUI(options => options.SwaggerEndpoint("/swagger/v1/swagger.json", "MealApp API v1"));
 }
 
 app.UseHttpsRedirection();
