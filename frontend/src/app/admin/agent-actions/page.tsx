@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import AgentAccess from "@/components/AgentAccess";
 import { clearAuthSession, getValidToken, setRedirectPath } from "@/lib/auth";
 import { AgentApiError, isAction, isActionList, PendingAction, readAgentResponse } from "@/lib/agent-response";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
+// Admin access is checked once by app/admin/layout.tsx.
 export default function AgentActionsPage() {
-  return <AgentAccess admin><PendingActions /></AgentAccess>;
+  return <PendingActions />;
 }
 
 function PendingActions() {
