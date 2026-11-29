@@ -2,13 +2,12 @@
 
 import Link from "next/link";
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
-import { clearAuthSession, getValidToken, setRedirectPath } from "@/lib/auth";
+import { getErrorMessage } from "@/lib/api/client";
+import { clearAuthSession } from "@/lib/auth";
+import { authApi, type PasswordMode } from "@/features/account/api";
 
-type Mode = "forgot-password" | "reset-password" | "change-password";
-
-export default function PasswordForm({ mode }: { mode: Mode }) {
-  const router = useRouter();
+// "change-password" is wrapped in ProtectedPage by its page, so it only renders for signed-in users.
+export default function PasswordForm({ mode }: { mode: PasswordMode }) {
   const [message, setMessage] = useState("");
   const [success, setSuccess] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -25,11 +24,7 @@ export default function PasswordForm({ mode }: { mode: Mode }) {
         window.history.replaceState(null, "", window.location.pathname);
       }
     }
-    if (mode === "change-password" && !getValidToken()) {
-      setRedirectPath("/change-password");
-      router.replace("/login");
-    }
-  }, [mode, router]);
+  }, [mode]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -47,43 +42,20 @@ export default function PasswordForm({ mode }: { mode: Mode }) {
       setMessage("Open the reset link from your email. If it has expired, request a new link.");
       return;
     }
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL;
-    if (!apiUrl) { setMessage("This service is temporarily unavailable. Please try again later."); return; }
-    const headers: Record<string, string> = { "Content-Type": "application/json" };
-    if (change) {
-      const token = getValidToken();
-      if (!token) { setRedirectPath("/change-password"); router.replace("/login"); return; }
-      headers.Authorization = `Bearer ${token}`;
-    }
     const body = forgot ? { email: String(fields.get("email") ?? "").trim() }
       : change ? { currentPassword: String(fields.get("currentPassword") ?? ""), newPassword }
       : { ...resetCredentials.current, newPassword };
     setBusy(true);
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 25000);
     try {
-      const response = await fetch(`${apiUrl.replace(/\/$/, "")}/api/auth/${mode}`, {
-        method: "POST", headers, body: JSON.stringify(body), signal: controller.signal
-      });
-      if (change && response.status === 401) {
-        clearAuthSession();
-        setRedirectPath("/change-password");
-        router.replace("/login");
-        return;
-      }
-      const data = await response.json();
-      if (!response.ok || !data.isSuccess) throw new Error(data.errorMessages?.join(" ") || "Unable to update your password. Please try again.");
+      const result = await authApi.password(mode, body);
       if (!forgot) clearAuthSession();
       setSuccess(true);
-      setMessage(data.result.message);
+      setMessage(result.message);
       form.reset();
       if (mode === "reset-password") resetCredentials.current = { email: "", token: "" };
     } catch (error) {
-      setMessage(controller.signal.aborted ? "The server took too long to respond. Please try again."
-        : error instanceof TypeError ? "Unable to connect. Check your connection and try again."
-        : error instanceof SyntaxError ? "The server returned an unexpected response. Please try again."
-        : error instanceof Error ? error.message : "Something went wrong. Please try again.");
-    } finally { clearTimeout(timer); setBusy(false); }
+      setMessage(getErrorMessage(error, "Something went wrong. Please try again."));
+    } finally { setBusy(false); }
   }
 
   return <section className="app-card mx-auto max-w-md p-6 sm:p-8">

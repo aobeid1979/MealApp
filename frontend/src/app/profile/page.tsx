@@ -1,62 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import AccountSettings from "@/components/AccountSettings";
-import { Account, accountRequest, syncAccountSession } from "@/lib/account";
-import {
-  getRole,
-  getValidToken,
-  setRedirectPath
-} from "@/lib/auth";
-
-
-type FavoriteRecipe = {
-  id: number;
-  recipeId: number;
-  recipeTitle: string | null;
-  recipeDescription: string | null;
-  recipeImageUrl: string | null;
-  preparationTimeMinutes: number;
-  cookingTimeMinutes: number;
-  servings: number;
-  categoryId: number;
-  categoryName: string | null;
-  createdAt: string;
-};
-
-type MealPlanItem = {
-  id: number;
-  recipeTitle: string | null;
-  servings: number;
-  plannedDate: string;
-};
-
-type ShoppingList = {
-  id: number;
-  name: string;
-  createdAt: string;
-  items: ShoppingListItem[];
-};
-
-type ShoppingListItem = {
-  id: number;
-  isChecked: boolean;
-};
-
-type ApiResponse<T> = {
-  isSuccess: boolean;
-  result: T;
-  errorMessages: string[];
-  statusCode: number;
-};
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
+import { Account, accountRequest, syncAccountSession } from "@/features/account/api";
+import ProtectedPage from "@/components/ProtectedPage";
+import { getErrorMessage } from "@/lib/api/client";
+import type { FavoriteRecipe, MealPlanItem, ShoppingList } from "@/lib/api/types";
+import { formatCalendarDate } from "@/lib/dates";
+import { mealPlanApi } from "@/features/meal-plan/api";
+import { favoriteApi } from "@/features/recipes/api";
+import { shoppingApi } from "@/features/shopping/api";
 
 export default function ProfilePage() {
-  const router = useRouter();
-  const pathname = usePathname();
+  return (
+    // Deleting the account signs the user out; the page then shows a confirmation instead of redirecting.
+    <ProtectedPage roles={["User", "Admin"]} keepContentAfterSignOut>
+      <ProfileScreen />
+    </ProtectedPage>
+  );
+}
+
+function ProfileScreen() {
   const [profile, setProfile] = useState<Account | null>(null);
   const [accountDeleted, setAccountDeleted] = useState(false);
   const [favorites, setFavorites] = useState<FavoriteRecipe[]>([]);
@@ -67,40 +32,22 @@ export default function ProfilePage() {
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    const token = getValidToken();
-    const role = getRole();
-
-    if (!token) {
-      setRedirectPath(pathname);
-      router.push("/login");
-      return;
-    }
-
-    if (role !== "User" && role !== "Admin") {
-      router.push("/");
-      return;
-    }
-
-    const authToken = token;
-
     accountRequest<Account>().then(account => { setProfile(account); syncAccountSession(account); })
-      .catch(error => setMessage(error instanceof Error ? error.message : "Account could not be loaded."));
+      .catch(error => setMessage(getErrorMessage(error, "Account could not be loaded.")));
 
     async function fetchProfileData() {
       try {
         const [favoriteRecipes, userMealPlans, userShoppingLists] = await Promise.all([
-          loadFavorites(authToken),
-          loadMealPlans(authToken),
-          loadShoppingLists(authToken)
+          favoriteApi.mine(),
+          mealPlanApi.mine(),
+          shoppingApi.myLists()
         ]);
 
         setFavorites(favoriteRecipes);
         setMealPlans(userMealPlans);
         setShoppingLists(userShoppingLists);
       } catch (error) {
-        setMessage(
-          error instanceof Error ? error.message : "Profile data could not be loaded."
-        );
+        setMessage(getErrorMessage(error, "Profile data could not be loaded."));
       } finally {
         setIsLoadingFavorites(false);
         setIsLoadingSummaries(false);
@@ -108,42 +55,17 @@ export default function ProfilePage() {
     }
 
     fetchProfileData();
-  }, [pathname, router]);
+  }, []);
 
   async function handleRemoveFavorite(recipeId: number) {
     setMessage(null);
 
     try {
-      const token = getValidToken();
-
-      if (!token) {
-        setRedirectPath(pathname);
-        router.push("/login");
-        return;
-      }
-
-      const response = await fetch(
-        `${API_URL}/api/favoriterecipe/${recipeId}`,
-        {
-          method: "DELETE",
-          headers: {
-            Authorization: "Bearer " + token
-          }
-        }
-      );
-
-      const data = (await response.json()) as ApiResponse<unknown>;
-
-      if (!data.isSuccess || !response.ok) {
-        throw new Error(data.errorMessages?.[0] ?? "Favorite recipe could not be removed.");
-      }
-
-      setFavorites(await loadFavorites(token));
+      await favoriteApi.remove(recipeId);
+      setFavorites(await favoriteApi.mine());
       setMessage("Favorite recipe removed.");
     } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : "Favorite recipe could not be removed."
-      );
+      setMessage(getErrorMessage(error, "Favorite recipe could not be removed."));
     }
   }
 
@@ -263,7 +185,7 @@ export default function ProfilePage() {
                     {mealPlan.recipeTitle ?? "Recipe"}
                   </span>
                   <span className="mt-1 block text-slate-600">
-                    {mealPlan.servings} servings · {formatDate(mealPlan.plannedDate)}
+                    {mealPlan.servings} servings · {formatCalendarDate(mealPlan.plannedDate)}
                   </span>
                 </li>
               ))}
@@ -315,54 +237,6 @@ export default function ProfilePage() {
   );
 }
 
-async function loadFavorites(token: string) {
-  const response = await fetch(`${API_URL}/api/favoriterecipe/my`, {
-    headers: {
-      Authorization: "Bearer " + token
-    }
-  });
-
-  const data = (await response.json()) as ApiResponse<FavoriteRecipe[]>;
-
-  if (!data.isSuccess || !response.ok) {
-    throw new Error(data.errorMessages?.[0] ?? "Favorite recipes could not be loaded.");
-  }
-
-  return data.result;
-}
-
-async function loadMealPlans(token: string) {
-  const response = await fetch(`${API_URL}/api/mealplan/my`, {
-    headers: {
-      Authorization: "Bearer " + token
-    }
-  });
-
-  const data = (await response.json()) as ApiResponse<MealPlanItem[]>;
-
-  if (!data.isSuccess || !response.ok) {
-    throw new Error(data.errorMessages?.[0] ?? "Meal plans could not be loaded.");
-  }
-
-  return data.result;
-}
-
-async function loadShoppingLists(token: string) {
-  const response = await fetch(`${API_URL}/api/shoppinglist/my`, {
-    headers: {
-      Authorization: "Bearer " + token
-    }
-  });
-
-  const data = (await response.json()) as ApiResponse<ShoppingList[]>;
-
-  if (!data.isSuccess || !response.ok) {
-    throw new Error(data.errorMessages?.[0] ?? "Shopping lists could not be loaded.");
-  }
-
-  return data.result;
-}
-
 function ProfileField({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
@@ -372,12 +246,4 @@ function ProfileField({ label, value }: { label: string; value: string }) {
       <p className="mt-2 text-sm font-medium text-slate-900">{value}</p>
     </div>
   );
-}
-
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat("en", {
-    year: "numeric",
-    month: "short",
-    day: "numeric"
-  }).format(new Date(value));
 }

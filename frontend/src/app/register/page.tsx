@@ -2,25 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
+import { authApi } from "@/features/account/api";
 
-type RegisterResult = {
-  message: string;
-  email: string;
-  firstName: string;
-  lastName: string;
-  name: string;
-  role: string;
-  requiresEmailVerification?: boolean;
-};
 
-type ApiResponse<T> = {
-  isSuccess: boolean;
-  result: T;
-  errorMessages: string[];
-  statusCode: number;
-};
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
 // Keep this in sync with the registration rule in AuthController.
 const MINIMUM_AGE = 18;
@@ -53,37 +38,15 @@ export default function RegisterPage() {
         dateOfBirth
       });
 
-      const response = await fetch(`${API_URL}/api/auth/register`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          firstName: firstName.trim(),
-          lastName: lastName.trim(),
-          email: email.trim(),
-          password,
-          dateOfBirth
-        })
+      const result = await authApi.register({
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        email: email.trim(),
+        password,
+        dateOfBirth
       });
 
-      let data: ApiResponse<RegisterResult> | null = null;
-
-      try {
-        data = (await response.json()) as ApiResponse<RegisterResult>;
-      } catch {
-        throw new Error("Unable to connect to the server. Please try again.");
-      }
-
-      if (!data.isSuccess || !response.ok) {
-        throw new Error(
-          data.errorMessages?.length
-            ? data.errorMessages.join(" ")
-            : "Registration failed."
-        );
-      }
-
-      if (data.result?.requiresEmailVerification) {
+      if (result.requiresEmailVerification) {
         // Next step: enter the 6-digit code that was sent to the user's email.
         router.push(`/verify-email?email=${encodeURIComponent(email.trim())}&registered=1`);
         return;

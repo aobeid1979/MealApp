@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Ingredient, ShoppingList, Unit } from "@/lib/api/types";
 import { useFeedback } from "@/lib/use-feedback";
 import { ingredientApi, unitApi } from "@/features/catalog/api";
-import { accountRequest, type Account } from "@/lib/account";
+import { accountRequest, type Account } from "@/features/account/api";
 import { shoppingApi, type NewShoppingListItem, type ShoppingListItemChanges } from "./api";
 import { findMatchingIngredient } from "./format";
 

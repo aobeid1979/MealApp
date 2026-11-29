@@ -10,9 +10,7 @@ export function formatItemAmount(item: ShoppingListItem) {
   return `${quantity}${item.unitShortName ?? item.unitName ?? ""}`;
 }
 
-export function formatDate(value: string) {
-  return new Intl.DateTimeFormat("en", { year: "numeric", month: "short", day: "numeric" }).format(new Date(value));
-}
+export { formatDate } from "@/lib/dates";
 
 /** The ingredient whose name matches what the user typed, ignoring case and spaces around it. */
 export function findMatchingIngredient(ingredients: Ingredient[], itemName: string) {

@@ -2,16 +2,8 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import {
-  clearAuthSession,
-  AUTH_SESSION_CHANGED,
-  getName,
-  getRole,
-  getTokenTimeRemaining,
-  getValidToken,
-  setRedirectPath
-} from "@/lib/auth";
+import { clearAuthSession } from "@/lib/auth";
+import { useSession } from "@/lib/use-session";
 
 const publicLinks = [
   { href: "/", label: "Home" },
@@ -24,57 +16,17 @@ const protectedLinks = [
   { href: "/shopping-list", label: "Shopping List" }
 ];
 
-const protectedPaths = ["/admin", "/assistant", "/meal-plan", "/shopping-list", "/profile"];
-
 export default function Header() {
   const pathname = usePathname();
   const router = useRouter();
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [userName, setUserName] = useState<string | null>(null);
-  const [userRole, setUserRole] = useState<string | null>(null);
-  useEffect(() => {
-    function syncSession() {
-      setIsLoggedIn(Boolean(getValidToken()));
-      setUserName(getName());
-      setUserRole(getRole());
-    }
-    window.addEventListener(AUTH_SESSION_CHANGED, syncSession);
-    return () => window.removeEventListener(AUTH_SESSION_CHANGED, syncSession);
-  }, []);
-
-  useEffect(() => {
-    const token = getValidToken();
-
-    // Auth storage is only available in the browser, so the header syncs after navigation.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setIsLoggedIn(Boolean(token));
-    setUserName(getName());
-    setUserRole(getRole());
-
-    if (!token) {
-      return;
-    }
-
-    const logoutTimer = window.setTimeout(() => {
-      clearAuthSession();
-      setIsLoggedIn(false);
-      setUserName(null);
-      setUserRole(null);
-
-      if (protectedPaths.some((protectedPath) => pathname.startsWith(protectedPath))) {
-        setRedirectPath(pathname);
-        router.push("/login");
-      }
-    }, getTokenTimeRemaining(token));
-
-    return () => window.clearTimeout(logoutTimer);
-  }, [pathname, router]);
+  // Signing out (or the token expiring) is noticed here and on every protected page at once.
+  const { session } = useSession();
+  const isLoggedIn = session !== null;
+  const userName = session?.name ?? null;
+  const userRole = session?.role ?? null;
 
   function handleLogout() {
     clearAuthSession();
-    setIsLoggedIn(false);
-    setUserName(null);
-    setUserRole(null);
     router.push("/login");
   }
 
@@ -116,7 +68,7 @@ export default function Header() {
                      <NavigationLink
                        href="/admin"
                        label="Admin"
-                       isActive={pathname === "/admin"}
+                       isActive={pathname === "/admin" || (pathname.startsWith("/admin/") && !pathname.startsWith("/admin/agent-actions"))}
                      />
                    )}
                    {userName && (

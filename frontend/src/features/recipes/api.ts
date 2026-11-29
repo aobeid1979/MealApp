@@ -1,6 +1,13 @@
 import { apiRequest } from "@/lib/api/client";
 import { createCrudApi, type CrudNames } from "@/features/catalog/api";
-import type { Recipe, RecipeIngredient, RecipeStep, RecipeTool } from "@/lib/api/types";
+import type {
+  FavoriteRecipe,
+  Recipe,
+  RecipeDetails,
+  RecipeIngredient,
+  RecipeStep,
+  RecipeTool
+} from "@/lib/api/types";
 
 export type RecipeInput = {
   title: string;
@@ -82,5 +89,55 @@ export const recipeToolApi = {
       method: "DELETE",
       auth: "required",
       fallbackError: "Recipe tool could not be deleted."
+    })
+};
+
+export type RecipeSearch = { search?: string; categoryId?: number | null };
+
+export function searchRecipes({ search, categoryId }: RecipeSearch = {}) {
+  const query = new URLSearchParams();
+  const text = search?.trim();
+
+  if (text) {
+    query.set("search", text);
+  }
+
+  if (categoryId) {
+    query.set("categoryId", String(categoryId));
+  }
+
+  const queryString = query.toString();
+  return apiRequest<Recipe[]>(`/api/recipe${queryString ? `?${queryString}` : ""}`, {
+    fallbackError: "Failed to load recipes."
+  });
+}
+
+export const recipeDetailsApi = {
+  get: (recipeId: number | string) =>
+    apiRequest<RecipeDetails>(`/api/recipe/${recipeId}/details`, { fallbackError: "Recipe details could not be loaded." }),
+  /** The recipe with ingredient quantities recalculated for the given servings. */
+  preview: (recipeId: number | string, servings: number) =>
+    apiRequest<RecipeDetails>(`/api/recipe/${recipeId}/preview?servings=${servings}`, {
+      fallbackError: "Ingredient quantities could not be updated."
+    })
+};
+
+export const favoriteApi = {
+  mine: () =>
+    apiRequest<FavoriteRecipe[]>("/api/favoriterecipe/my", {
+      auth: "required",
+      fallbackError: "Favorite recipes could not be loaded."
+    }),
+  add: (recipeId: number) =>
+    apiRequest<unknown>(`/api/favoriterecipe/${recipeId}`, {
+      method: "POST",
+      auth: "required",
+      fallbackError: "Recipe could not be added to favorites."
+    }),
+  remove: (recipeId: number) =>
+    apiRequest<unknown>(`/api/favoriterecipe/${recipeId}`, {
+      method: "DELETE",
+      auth: "required",
+      fallbackError: "Recipe could not be removed from favorites."
     })
 };

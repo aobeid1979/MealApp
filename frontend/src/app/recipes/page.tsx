@@ -1,37 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { getValidToken, setRedirectPath } from "@/lib/auth";
-import { loadFavoriteRecipeIds } from "@/lib/favorites";
-
-type Recipe = {
-  id: number;
-  title: string;
-  description: string | null;
-  imageUrl: string | null;
-  preparationTimeMinutes: number;
-  cookingTimeMinutes: number;
-  servings: number;
-  categoryId: number;
-  categoryName: string | null;
-};
-
-type Category = {
-  id: number;
-  name: string;
-  description: string | null;
-};
-
-type ApiResponse<T> = {
-  isSuccess: boolean;
-  result: T;
-  errorMessages: string[];
-  statusCode: number;
-};
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
+import { getErrorMessage } from "@/lib/api/client";
+import type { Category, Recipe } from "@/lib/api/types";
+import { categoryApi } from "@/features/catalog/api";
+import { searchRecipes } from "@/features/recipes/api";
+import { useFavoriteRecipes } from "@/features/recipes/useFavoriteRecipes";
 
 function getCategoryIdFromUrl() {
   const categoryId = new URLSearchParams(window.location.search).get("categoryId");
@@ -43,8 +18,6 @@ function getCategoryIdFromUrl() {
 }
 
 export default function RecipesPage() {
-  const router = useRouter();
-  const pathname = usePathname();
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -54,8 +27,7 @@ export default function RecipesPage() {
   const [searchText, setSearchText] = useState("");
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
   const [isCategoryFilterReady, setIsCategoryFilterReady] = useState(false);
-  const [favoriteRecipeIds, setFavoriteRecipeIds] = useState<Set<number>>(new Set());
-  const [pendingFavoriteRecipeId, setPendingFavoriteRecipeId] = useState<number | null>(null);
+  const { favoriteIds, pendingRecipeId, toggleFavorite } = useFavoriteRecipes(setMessage);
 
   useEffect(() => {
     const syncCategoryFilter = window.setTimeout(() => {
@@ -70,44 +42,13 @@ export default function RecipesPage() {
     async function fetchCategories() {
       try {
         setCategoryErrorMessage(null);
-
-        const response = await fetch(`${API_URL}/api/category`);
-        const data = (await response.json()) as ApiResponse<Category[]>;
-
-        if (!data.isSuccess || !response.ok) {
-          throw new Error(data.errorMessages?.[0] ?? "Failed to load categories.");
-        }
-
-        setCategories(data.result);
+        setCategories(await categoryApi.list());
       } catch (error) {
-        setCategoryErrorMessage(
-          error instanceof Error ? error.message : "Failed to load categories."
-        );
+        setCategoryErrorMessage(getErrorMessage(error, "Failed to load categories."));
       }
     }
 
     fetchCategories();
-  }, []);
-
-  useEffect(() => {
-    async function fetchFavorites() {
-      const token = getValidToken();
-
-      if (!token) {
-        setFavoriteRecipeIds(new Set());
-        return;
-      }
-
-      try {
-        setFavoriteRecipeIds(await loadFavoriteRecipeIds(token));
-      } catch (error) {
-        setMessage(
-          error instanceof Error ? error.message : "Favorite recipes could not be loaded."
-        );
-      }
-    }
-
-    fetchFavorites();
   }, []);
 
   useEffect(() => {
@@ -116,32 +57,9 @@ export default function RecipesPage() {
         setIsLoading(true);
         setErrorMessage(null);
 
-        const queryParams = new URLSearchParams();
-        const trimmedSearchText = searchText.trim();
-
-        if (trimmedSearchText) {
-          queryParams.set("search", trimmedSearchText);
-        }
-
-        if (selectedCategoryId) {
-          queryParams.set("categoryId", selectedCategoryId.toString());
-        }
-
-        const queryString = queryParams.toString();
-        const response = await fetch(
-          `${API_URL}/api/recipe${queryString ? `?${queryString}` : ""}`
-        );
-        const data = (await response.json()) as ApiResponse<Recipe[]>;
-
-        if (!data.isSuccess || !response.ok) {
-          throw new Error(data.errorMessages?.[0] ?? "Failed to load recipes.");
-        }
-
-        setRecipes(data.result);
+        setRecipes(await searchRecipes({ search: searchText, categoryId: selectedCategoryId }));
       } catch (error) {
-        setErrorMessage(
-          error instanceof Error ? error.message : "Failed to load recipes."
-        );
+        setErrorMessage(getErrorMessage(error, "Failed to load recipes."));
       } finally {
         setIsLoading(false);
       }
@@ -177,60 +95,9 @@ export default function RecipesPage() {
     window.history.pushState(null, "", queryString ? `/recipes?${queryString}` : "/recipes");
   }
 
-  async function handleToggleFavorite(recipeId: number) {
+  function handleToggleFavorite(recipeId: number) {
     setMessage(null);
-    setPendingFavoriteRecipeId(recipeId);
-
-    try {
-      const token = getValidToken();
-
-      if (!token) {
-        setRedirectPath(pathname);
-        router.push("/login");
-        return;
-      }
-
-      const isFavorite = favoriteRecipeIds.has(recipeId);
-      const response = await fetch(
-        `${API_URL}/api/favoriterecipe/${recipeId}`,
-        {
-          method: isFavorite ? "DELETE" : "POST",
-          headers: {
-            Authorization: "Bearer " + token
-          }
-        }
-      );
-
-      const data = (await response.json()) as ApiResponse<unknown>;
-
-      if (!data.isSuccess || !response.ok) {
-        throw new Error(
-          data.errorMessages?.[0]
-          ?? (isFavorite
-            ? "Recipe could not be removed from favorites."
-            : "Recipe could not be added to favorites.")
-        );
-      }
-
-      setFavoriteRecipeIds((currentFavoriteRecipeIds) => {
-        const nextFavoriteRecipeIds = new Set(currentFavoriteRecipeIds);
-
-        if (isFavorite) {
-          nextFavoriteRecipeIds.delete(recipeId);
-        } else {
-          nextFavoriteRecipeIds.add(recipeId);
-        }
-
-        return nextFavoriteRecipeIds;
-      });
-      setMessage(isFavorite ? "Recipe removed from favorites." : "Recipe saved.");
-    } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : "Favorite status could not be updated."
-      );
-    } finally {
-      setPendingFavoriteRecipeId(null);
-    }
+    void toggleFavorite(recipeId);
   }
 
   return (
@@ -369,8 +236,8 @@ export default function RecipesPage() {
             <RecipeCard
               key={recipe.id}
               recipe={recipe}
-              isFavorite={favoriteRecipeIds.has(recipe.id)}
-              isFavoritePending={pendingFavoriteRecipeId === recipe.id}
+              isFavorite={favoriteIds.has(recipe.id)}
+              isFavoritePending={pendingRecipeId === recipe.id}
               onToggleFavorite={handleToggleFavorite}
             />
           ))}
