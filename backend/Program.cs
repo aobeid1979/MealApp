@@ -250,7 +250,6 @@ app.UseStatusCodePages(async statusCodeContext =>
         StatusCodes.Status401Unauthorized => "Unauthorized.",
         StatusCodes.Status403Forbidden => "Forbidden.",
         StatusCodes.Status404NotFound => "Not found.",
-        StatusCodes.Status429TooManyRequests => "Too many requests. Please wait a moment and try again.",
         StatusCodes.Status429TooManyRequests => "Too many attempts. Please wait a minute and try again.",
         _ => "An error occurred."
     };
