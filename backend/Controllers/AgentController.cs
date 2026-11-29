@@ -25,8 +25,11 @@ public class AgentController(AgentChatService agent, AgentConversationService co
                     StatusCode = conversation.StatusCode, Result = conversation.Data, ErrorMessages = conversation.Errors.ToList() });
             }
             catch (OperationCanceledException) { throw; }
-            catch (Exception) { return StatusCode(503, new ApiResponse { IsSuccess = false, StatusCode = 503,
-                ErrorMessages = ["Unable to access or save the conversation. Retry with the same requestId or reload."] }); }
+            catch (Exception)
+            {
+                return ApiError(StatusCodes.Status503ServiceUnavailable,
+                    "Unable to access or save the conversation. Retry with the same requestId or reload.");
+            }
         }
         var result = await agent.RunAsync(request.Message, ct);
         return StatusCode(result.StatusCode, new ApiResponse

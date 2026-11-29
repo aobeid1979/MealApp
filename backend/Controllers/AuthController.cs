@@ -150,12 +150,7 @@ public class AuthController : ApiControllerBase
 
         if (await _userManager.IsLockedOutAsync(user))
         {
-            return StatusCode(StatusCodes.Status429TooManyRequests, new ApiResponse
-            {
-                IsSuccess = false,
-                StatusCode = StatusCodes.Status429TooManyRequests,
-                ErrorMessages = ["Too many wrong codes. Wait a few minutes, then request a new code."]
-            });
+            return ApiError(StatusCodes.Status429TooManyRequests, "Too many wrong codes. Wait a few minutes, then request a new code.");
         }
 
         var codeIsValid = await _userManager.VerifyUserTokenAsync(
@@ -246,12 +241,7 @@ public class AuthController : ApiControllerBase
         // Checked after the password, so only the account owner learns the account is unverified.
         if (EmailVerificationEnabled && !await _userManager.IsEmailConfirmedAsync(user))
         {
-            return StatusCode(StatusCodes.Status403Forbidden, new ApiResponse
-            {
-                IsSuccess = false,
-                StatusCode = StatusCodes.Status403Forbidden,
-                ErrorMessages = ["Please verify your email before logging in."]
-            });
+            return ApiError(StatusCodes.Status403Forbidden, "Please verify your email before logging in.");
         }
 
         var roles = await _userManager.GetRolesAsync(user);

@@ -88,13 +88,7 @@ public class SupportController : ApiControllerBase
                 exception.GetType().Name, (exception as HttpRequestException)?.StatusCode);
         }
 
-        return StatusCode(StatusCodes.Status503ServiceUnavailable, new ApiResponse
-        {
-            IsSuccess = false,
-            Result = null,
-            ErrorMessages = ["Support email delivery is temporarily unavailable. Please try again later."],
-            StatusCode = StatusCodes.Status503ServiceUnavailable
-        });
+        return ApiError(StatusCodes.Status503ServiceUnavailable, "Support email delivery is temporarily unavailable. Please try again later.");
     }
 
     private async Task<ApplicationUser?> GetAuthenticatedUserAsync()
