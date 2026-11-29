@@ -3,6 +3,7 @@ using MealApp.Models;
 using MealApp.Services.Email;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
@@ -23,17 +24,20 @@ public class AuthController : ApiControllerBase
     private const int MaximumAge = 120;
 
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly SignInManager<ApplicationUser> _signInManager;
     private readonly IConfiguration _configuration;
     private readonly IVerificationCodeSender _verificationCodeSender;
     private readonly ILogger<AuthController> _logger;
 
     public AuthController(
         UserManager<ApplicationUser> userManager,
+        SignInManager<ApplicationUser> signInManager,
         IConfiguration configuration,
         IVerificationCodeSender verificationCodeSender,
         ILogger<AuthController> logger)
     {
         _userManager = userManager;
+        _signInManager = signInManager;
         _configuration = configuration;
         _verificationCodeSender = verificationCodeSender;
         _logger = logger;
@@ -212,6 +216,7 @@ public class AuthController : ApiControllerBase
     }
 
     [HttpPost("login")]
+    [EnableRateLimiting("login")]
     public async Task<IActionResult> Login(LoginDto loginDto)
     {
         var email = loginDto.Email.Trim();
@@ -225,10 +230,13 @@ public class AuthController : ApiControllerBase
             });
         }
 
-        var passwordIsValid = await _userManager.CheckPasswordAsync(user, loginDto.Password);
+        // Identity checks active lockouts, records failures, and safely resets the
+        // failure counter on success. This does not issue an authentication cookie.
+        var signInResult = await _signInManager.CheckPasswordSignInAsync(user, loginDto.Password, lockoutOnFailure: true);
 
-        if (!passwordIsValid)
+        if (!signInResult.Succeeded)
         {
+            // Keep wrong passwords, unknown accounts and locked accounts indistinguishable.
             return Unauthorized(new
             {
                 Message = "Invalid email or password."

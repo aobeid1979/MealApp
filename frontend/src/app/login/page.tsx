@@ -181,6 +181,7 @@ export default function LoginPage() {
         </button>
       </form>
       <Link href="/forgot-password" className="mt-4 inline-block text-sm underline">Forgot your password?</Link>
+      <p className="mt-3 text-sm text-slate-600">After five failed attempts, sign-in is paused for five minutes. Wait before trying again.</p>
 
       {message && (
         <div className="error-panel mt-4" role="alert">

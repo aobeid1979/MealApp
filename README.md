@@ -55,7 +55,25 @@ For deployment, configure `Brevo__ApiKey`, `Brevo__SenderEmail`,
 The default provider is `Console`; selecting Brevo validates its required settings
 at startup and sends through the Brevo API without logging codes.
 
-### Password recovery and password changes
+### Login attempt protection
+
+Login uses Identity's `CheckPasswordSignInAsync` with `lockoutOnFailure: true`.
+Five failed attempts lock an eligible account for five minutes; even the correct
+password is rejected during that interval. A successful password check resets the
+failed-attempt counter. Login and email verification share Identity's account
+failure counter and lockout policy. New accounts have lockout enabled by default;
+accounts explicitly marked `LockoutEnabled=false` retain that administrative exemption.
+Wrong passwords, unknown emails and locked accounts all receive the same 401
+response. Only a correct password on an unlocked account can trigger the existing
+email-verification redirect or issue a JWT. Existing signed-in sessions are not
+revoked by failed login attempts.
+
+Login additionally allows ten requests per minute per connection IP per backend
+instance, including requests for unknown accounts. Extra requests receive 429.
+This limit is separate from the password-recovery/account-action limit. Behind a
+proxy, configure trusted forwarded IP handling or gateway limits as described below.
+
+### Password recovery setup
 
 Login links to `/forgot-password`; Profile links to `/change-password`. Recovery
 emails use the existing Brevo credentials, independently of the verification toggle.
