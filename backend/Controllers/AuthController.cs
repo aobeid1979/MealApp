@@ -316,7 +316,8 @@ public class AuthController : ApiControllerBase
         {
             new Claim(ClaimTypes.NameIdentifier, user.Id),
             new Claim(ClaimTypes.Email, user.Email ?? string.Empty),
-            new Claim(ClaimTypes.Name, user.Name)
+            new Claim(ClaimTypes.Name, user.Name),
+            new Claim("security_stamp", user.SecurityStamp ?? string.Empty)
         };
 
         foreach (var role in roles)

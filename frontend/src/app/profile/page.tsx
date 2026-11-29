@@ -3,19 +3,14 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import AccountSettings from "@/components/AccountSettings";
+import { Account, accountRequest, syncAccountSession } from "@/lib/account";
 import {
-  getEmail,
-  getName,
   getRole,
   getValidToken,
   setRedirectPath
 } from "@/lib/auth";
 
-type ProfileInfo = {
-  name: string;
-  email: string;
-  role: string;
-};
 
 type FavoriteRecipe = {
   id: number;
@@ -62,11 +57,8 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL;
 export default function ProfilePage() {
   const router = useRouter();
   const pathname = usePathname();
-  const [profile, setProfile] = useState<ProfileInfo>({
-    name: "",
-    email: "",
-    role: ""
-  });
+  const [profile, setProfile] = useState<Account | null>(null);
+  const [accountDeleted, setAccountDeleted] = useState(false);
   const [favorites, setFavorites] = useState<FavoriteRecipe[]>([]);
   const [mealPlans, setMealPlans] = useState<MealPlanItem[]>([]);
   const [shoppingLists, setShoppingLists] = useState<ShoppingList[]>([]);
@@ -91,13 +83,8 @@ export default function ProfilePage() {
 
     const authToken = token;
 
-    // Auth storage is available only after the page mounts in the browser.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setProfile({
-      name: getName() ?? "",
-      email: getEmail() ?? "",
-      role: getRole() ?? ""
-    });
+    accountRequest<Account>().then(account => { setProfile(account); syncAccountSession(account); })
+      .catch(error => setMessage(error instanceof Error ? error.message : "Account could not be loaded."));
 
     async function fetchProfileData() {
       try {
@@ -160,13 +147,16 @@ export default function ProfilePage() {
     }
   }
 
+  if (accountDeleted) return <section className="app-card p-6"><h1 className="page-title">Account deleted</h1><p className="mt-3" role="status">Your account and saved account data have been deleted.</p><Link href="/" className="primary-button mt-4 inline-block">Back to home</Link></section>;
+
   return (
     <section className="page-section">
       <div className="page-heading">
         <p className="eyebrow">Profile</p>
         <h1 className="page-title">My Profile</h1>
+        <Link href="/change-password" className="mt-3 inline-block text-sm underline">Change password</Link>
         <p className="page-description">
-          View your saved account information for this browser session.
+          Manage your account, preferences and saved meals.
         </p>
       </div>
 
@@ -174,11 +164,13 @@ export default function ProfilePage() {
 
       <div className="app-card p-6 sm:p-8">
         <div className="grid gap-4 sm:grid-cols-3">
-          <ProfileField label="Name" value={profile.name || "Not available"} />
-          <ProfileField label="Email" value={profile.email || "Not available"} />
-          <ProfileField label="Role" value={profile.role || "Not available"} />
+          <ProfileField label="Name" value={profile?.name || "Loading…"} />
+          <ProfileField label="Email" value={profile?.email || "Loading…"} />
+          <ProfileField label="Role" value={profile?.role || "Loading…"} />
         </div>
       </div>
+
+      {profile && <AccountSettings account={profile} onChange={setProfile} onDeleted={() => setAccountDeleted(true)} />}
 
       <section className="app-card p-5">
         <h2 className="text-lg font-semibold tracking-normal text-slate-950">

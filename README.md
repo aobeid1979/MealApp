@@ -55,7 +55,73 @@ For deployment, configure `Brevo__ApiKey`, `Brevo__SenderEmail`,
 The default provider is `Console`; selecting Brevo validates its required settings
 at startup and sends through the Brevo API without logging codes.
 
-### Support delivery
+### Password recovery and password changes
+
+Login links to `/forgot-password`; Profile links to `/change-password`. Recovery
+emails use the existing Brevo credentials, independently of the verification toggle.
+For local development, reset links default to `http://localhost:3000`. To use another
+frontend (including testing from another device), set its trusted base URL:
+
+```powershell
+dotnet user-secrets set "PasswordRecovery:FrontendBaseUrl" "http://localhost:3000"
+```
+
+Production requires `PasswordRecovery__FrontendBaseUrl=https://your-frontend-domain`
+(no query or fragment). Links are never built from incoming Host/Origin headers.
+Keep ASP.NET Core Data Protection keys persistent and shared between backend
+instances so outstanding reset links survive restarts and reach any instance.
+
+- `POST /api/auth/forgot-password`: `{ "email": "..." }`. Returns the same
+  response for unknown accounts and delivery failures to avoid revealing accounts.
+- `POST /api/auth/reset-password`: `{ "email": "...", "token": "...", "newPassword": "..." }`.
+  Reset links expire after one hour and cannot be reused after a successful reset.
+- `POST /api/auth/change-password`: authenticated Bearer request with
+  `{ "currentPassword": "...", "newPassword": "..." }`.
+
+Passwords follow Identity's existing rules (at least six characters, uppercase,
+lowercase, digit and symbol); these endpoints cap new passwords at 128 characters.
+All three endpoints share a five-attempts-per-minute limit per connection IP per
+backend instance. Deployments behind a proxy must configure trusted forwarded IPs
+or enforce per-client limits at the gateway; the app does not trust arbitrary headers.
+Reset tokens travel in URL fragments, are removed from the address bar when the
+page opens, and are kept only in page memory. Reopen the email link after a refresh.
+
+Successful changes/resets invalidate existing JWT sessions using Identity security
+stamps. Users must sign in again, including once after deploying this change because
+older JWTs do not contain the new stamp claim. Resetting a password does not bypass
+email verification. No real email is sent by the automated tests. To check live
+delivery, request a link, open it, reset the password, and sign in with the new one.
+
+### Account settings
+
+Profile reads `GET /api/account` from the server, and updates the browser's displayed
+name/email/role after loading or editing. The signed-in account is always selected
+from the validated JWT; callers cannot choose another user ID or edit their role.
+
+- `PUT /api/account/profile` saves `firstName` and `lastName`.
+- `PUT /api/account/preferences` saves nullable `defaultServings` (1–50, or null
+  for each recipe's original amount) and `hideCompletedShoppingItems`. These apply
+  to recipe/meal-plan serving defaults and both shopping-list views respectively.
+- `POST /api/account/email` takes `newEmail` and `currentPassword` and sends a
+  one-hour confirmation link through Brevo. Existing login details remain active
+  until confirmation. It uses the same `PasswordRecovery:FrontendBaseUrl` setting.
+- `POST /api/account/email/confirm` takes `newEmail` and `token` while signed into
+  the requesting account. It updates email and login name together and invalidates
+  existing sessions and confirmation links. The user then signs in with the new email.
+- `DELETE /api/account` requires `currentPassword` and `confirmation: "DELETE"`.
+  It deletes Identity data, preferences, favorites, meal plans, shopping lists/items,
+  assistant conversations/messages/turns and local pending action entries. Shared
+  recipes remain. The last administrator cannot delete their own account here.
+
+Email-change and deletion endpoints use the existing sensitive-action rate limit.
+No live accounts are deleted by automated tests. Already-delivered support emails,
+provider logs and external backups are outside the application's deletion operation.
+
+The `AddAccountPreferences` migration adds two columns to `AspNetUsers`. Development
+applies migrations on backend restart. Before deploying the updated backend in
+production, apply the migration using your normal database migration process.
+
+### Support delivery settings
 
 `POST /api/support` sends validated submissions through Brevo using the same
 `Brevo:ApiKey`, `Brevo:SenderEmail` and `Brevo:SenderName` settings. Support delivery

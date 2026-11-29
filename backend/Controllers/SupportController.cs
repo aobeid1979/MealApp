@@ -44,6 +44,8 @@ public class SupportController : ApiControllerBase
     [Consumes("multipart/form-data")]
     public async Task<IActionResult> Create([FromForm] SupportRequestDto requestDto)
     {
+        if (Request.Headers.ContainsKey("Authorization") && User.Identity?.IsAuthenticated != true)
+            return Unauthorized();
         var user = await GetAuthenticatedUserAsync();
 
         if (User.Identity?.IsAuthenticated == true && user is null)

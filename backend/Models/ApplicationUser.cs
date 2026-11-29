@@ -9,6 +9,8 @@ public class ApplicationUser : IdentityUser
     public string LastName { get; set; } = string.Empty;
 
     public string Name { get; set; } = string.Empty;
+    public int? DefaultServings { get; set; }
+    public bool HideCompletedShoppingItems { get; set; }
 
     public ICollection<MealPlan> MealPlans { get; set; } = new List<MealPlan>();
 

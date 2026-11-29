@@ -17,7 +17,7 @@ namespace MealApp.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.31")
+                .HasAnnotation("ProductVersion", "8.0.34")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -143,6 +143,9 @@ namespace MealApp.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int?>("DefaultServings")
+                        .HasColumnType("int");
+
                     b.Property<string>("Email")
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
@@ -153,6 +156,9 @@ namespace MealApp.Migrations
                     b.Property<string>("FirstName")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("HideCompletedShoppingItems")
+                        .HasColumnType("bit");
 
                     b.Property<string>("LastName")
                         .IsRequired()
@@ -225,7 +231,7 @@ namespace MealApp.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Categories", (string)null);
+                    b.ToTable("Categories");
                 });
 
             modelBuilder.Entity("MealApp.Models.FavoriteRecipe", b =>
@@ -253,7 +259,7 @@ namespace MealApp.Migrations
                     b.HasIndex("UserId", "RecipeId")
                         .IsUnique();
 
-                    b.ToTable("FavoriteRecipes", (string)null);
+                    b.ToTable("FavoriteRecipes");
                 });
 
             modelBuilder.Entity("MealApp.Models.Ingredient", b =>
@@ -281,7 +287,7 @@ namespace MealApp.Migrations
 
                     b.HasIndex("IngredientCategoryId");
 
-                    b.ToTable("Ingredients", (string)null);
+                    b.ToTable("Ingredients");
                 });
 
             modelBuilder.Entity("MealApp.Models.IngredientCategory", b =>
@@ -301,7 +307,7 @@ namespace MealApp.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("IngredientCategories", (string)null);
+                    b.ToTable("IngredientCategories");
                 });
 
             modelBuilder.Entity("MealApp.Models.MealPlan", b =>
@@ -334,7 +340,7 @@ namespace MealApp.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("MealPlans", (string)null);
+                    b.ToTable("MealPlans");
                 });
 
             modelBuilder.Entity("MealApp.Models.Recipe", b =>
@@ -371,7 +377,7 @@ namespace MealApp.Migrations
 
                     b.HasIndex("CategoryId");
 
-                    b.ToTable("Recipes", (string)null);
+                    b.ToTable("Recipes");
                 });
 
             modelBuilder.Entity("MealApp.Models.RecipeIngredient", b =>
@@ -403,7 +409,7 @@ namespace MealApp.Migrations
 
                     b.HasIndex("UnitId");
 
-                    b.ToTable("RecipeIngredients", (string)null);
+                    b.ToTable("RecipeIngredients");
                 });
 
             modelBuilder.Entity("MealApp.Models.RecipeStep", b =>
@@ -428,7 +434,7 @@ namespace MealApp.Migrations
 
                     b.HasIndex("RecipeId");
 
-                    b.ToTable("RecipeSteps", (string)null);
+                    b.ToTable("RecipeSteps");
                 });
 
             modelBuilder.Entity("MealApp.Models.RecipeTool", b =>
@@ -450,7 +456,7 @@ namespace MealApp.Migrations
 
                     b.HasIndex("RecipeId");
 
-                    b.ToTable("RecipeTools", (string)null);
+                    b.ToTable("RecipeTools");
                 });
 
             modelBuilder.Entity("MealApp.Models.ShoppingList", b =>
@@ -476,7 +482,7 @@ namespace MealApp.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("ShoppingLists", (string)null);
+                    b.ToTable("ShoppingLists");
                 });
 
             modelBuilder.Entity("MealApp.Models.ShoppingListItem", b =>
@@ -518,7 +524,7 @@ namespace MealApp.Migrations
 
                     b.HasIndex("UnitId");
 
-                    b.ToTable("ShoppingListItems", (string)null);
+                    b.ToTable("ShoppingListItems");
                 });
 
             modelBuilder.Entity("MealApp.Models.Unit", b =>
@@ -539,7 +545,7 @@ namespace MealApp.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Units", (string)null);
+                    b.ToTable("Units");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>

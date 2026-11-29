@@ -23,6 +23,15 @@ public class InMemoryPendingActionStore : IPendingActionStore
         lock (_sync) return _actions.GetValueOrDefault(id);
     }
 
+    public void RemoveForUser(string userId)
+    {
+        lock (_sync)
+        {
+            foreach (var id in _actions.Values.Where(x => x.RequestedByUserId == userId || x.DecidedByUserId == userId).Select(x => x.Id).ToArray())
+                _actions.Remove(id);
+        }
+    }
+
     public IReadOnlyList<PendingActionResponse> ListPending()
     {
         lock (_sync) return _actions.Values.Where(x => x.Status == PendingActionStatus.Pending)

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Account, accountRequest } from "@/lib/account";
 import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { getValidToken, setRedirectPath } from "@/lib/auth";
@@ -97,10 +98,12 @@ export default function RecipeDetailsPage() {
           );
         }
 
+        const account = getValidToken() ? await accountRequest<Account>().catch(() => null) : null;
+        const servings = account?.preferences.defaultServings ?? Math.max(1, data.result.servings);
         setRecipe(data.result);
         setIngredients(data.result.ingredients);
-        setSelectedServings(Math.max(1, data.result.servings));
-        setMealPlanServings(Math.max(1, data.result.servings));
+        setSelectedServings(servings);
+        setMealPlanServings(servings);
       } catch (error) {
         setErrorMessage(
           error instanceof Error

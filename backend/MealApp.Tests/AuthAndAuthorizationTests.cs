@@ -1115,8 +1115,8 @@ public class AuthAndAuthorizationTests
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         using var content = CreateSupportFormContent("Title", "Description", email: "guest@example.com");
         using var response = await client.PostAsync("/api/support", content);
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Contains("Authenticated user could not be found.", await response.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Contains("Unauthorized.", await response.Content.ReadAsStringAsync());
     }
 
     private static async Task RegisterUserAsync(MealAppApiFactory factory, HttpClient client, string email)

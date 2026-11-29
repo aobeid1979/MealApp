@@ -14,9 +14,25 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
+using System.Security.Claims;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 const string FrontendCorsPolicy = "FrontendCorsPolicy";
+builder.Services.Configure<DataProtectionTokenProviderOptions>(options => options.TokenLifespan = TimeSpan.FromHours(1));
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("password", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 5, Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true
+        }));
+});
+builder.Services.AddHttpClient<IPasswordResetSender, BrevoPasswordResetSender>(client => client.Timeout = TimeSpan.FromSeconds(15))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+builder.Services.AddHttpClient<IAccountEmailSender, BrevoAccountEmailSender>(client => client.Timeout = TimeSpan.FromSeconds(15))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 
 ValidateProductionConfiguration(builder.Configuration, builder.Environment);
 
@@ -108,6 +124,7 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
         // Email verification is handled by AuthController (6-digit code), controlled by
         // the "EmailVerification:Enabled" setting, not by SignInManager.
         options.SignIn.RequireConfirmedEmail = false;
+        options.User.RequireUniqueEmail = true;
     })
     .AddEntityFrameworkStores<ApplicationDbContext>()
     .AddDefaultTokenProviders();
@@ -138,6 +155,18 @@ builder.Services.AddAuthentication(options =>
             ClockSkew = TimeSpan.Zero,
             IssuerSigningKey = new SymmetricSecurityKey(
                 Encoding.UTF8.GetBytes(jwtSecret))
+        };
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                var id = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+                var stamp = context.Principal?.FindFirstValue("security_stamp");
+                var manager = context.HttpContext.RequestServices.GetRequiredService<UserManager<ApplicationUser>>();
+                var user = id is null ? null : await manager.FindByIdAsync(id);
+                if (user is null || string.IsNullOrEmpty(stamp) || stamp != user.SecurityStamp)
+                    context.Fail("This session is no longer valid. Sign in again.");
+            }
         };
     });
 
@@ -218,6 +247,7 @@ app.UseStatusCodePages(async statusCodeContext =>
         StatusCodes.Status401Unauthorized => "Unauthorized.",
         StatusCodes.Status403Forbidden => "Forbidden.",
         StatusCodes.Status404NotFound => "Not found.",
+        StatusCodes.Status429TooManyRequests => "Too many attempts. Please wait a minute and try again.",
         _ => "An error occurred."
     };
 
@@ -235,6 +265,7 @@ app.UseCors(FrontendCorsPolicy);
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 app.MapControllers();
 

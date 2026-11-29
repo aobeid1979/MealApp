@@ -12,6 +12,7 @@ public interface IPendingActionStore
     PendingAction Add(string requestedByUserId, PreparedRecipeDraft draft);
     PendingAction? Find(Guid id);
     IReadOnlyList<PendingActionResponse> ListPending();
+    void RemoveForUser(string userId);
 }
 
 public sealed class PendingAction

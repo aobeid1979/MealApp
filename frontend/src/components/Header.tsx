@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   clearAuthSession,
+  AUTH_SESSION_CHANGED,
   getName,
   getRole,
   getTokenTimeRemaining,
@@ -31,6 +32,15 @@ export default function Header() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [userName, setUserName] = useState<string | null>(null);
   const [userRole, setUserRole] = useState<string | null>(null);
+  useEffect(() => {
+    function syncSession() {
+      setIsLoggedIn(Boolean(getValidToken()));
+      setUserName(getName());
+      setUserRole(getRole());
+    }
+    window.addEventListener(AUTH_SESSION_CHANGED, syncSession);
+    return () => window.removeEventListener(AUTH_SESSION_CHANGED, syncSession);
+  }, []);
 
   useEffect(() => {
     const token = getValidToken();

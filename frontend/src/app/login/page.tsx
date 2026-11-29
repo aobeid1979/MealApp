@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { requestLogin } from "@/lib/login-request";
 import {
@@ -179,6 +180,7 @@ export default function LoginPage() {
           {isSubmitting ? "Logging in..." : "Login"}
         </button>
       </form>
+      <Link href="/forgot-password" className="mt-4 inline-block text-sm underline">Forgot your password?</Link>
 
       {message && (
         <div className="error-panel mt-4" role="alert">

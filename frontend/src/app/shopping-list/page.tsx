@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { getRole, getValidToken, setRedirectPath } from "@/lib/auth";
+import { Account, accountRequest } from "@/lib/account";
 
 type ShoppingList = {
   id: number;
@@ -59,6 +60,7 @@ export default function ShoppingListPage() {
   const router = useRouter();
   const pathname = usePathname();
   const [shoppingLists, setShoppingLists] = useState<ShoppingList[]>([]);
+  const [hideCompleted, setHideCompleted] = useState(false);
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
   const [units, setUnits] = useState<Unit[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -95,15 +97,17 @@ export default function ShoppingListPage() {
       }
 
       try {
-        const [loadedShoppingLists, loadedIngredients, loadedUnits] = await Promise.all([
+        const [loadedShoppingLists, loadedIngredients, loadedUnits, account] = await Promise.all([
           loadShoppingLists(),
           loadIngredients(),
-          loadUnits()
+          loadUnits(),
+          accountRequest<Account>()
         ]);
 
         setShoppingLists(loadedShoppingLists);
         setIngredients(loadedIngredients);
         setUnits(loadedUnits);
+        setHideCompleted(account.preferences.hideCompletedShoppingItems);
       } catch (error) {
         setErrorMessage(
           error instanceof Error
@@ -574,6 +578,7 @@ export default function ShoppingListPage() {
       <div className="page-heading">
         <p className="eyebrow">Shopping List</p>
         <h1 className="page-title">My Shopping Lists</h1>
+        <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={hideCompleted} onChange={event => setHideCompleted(event.target.checked)} /> Hide completed items</label>
         <p className="page-description">
           View generated shopping lists and check off items as you shop.
         </p>
@@ -775,7 +780,7 @@ export default function ShoppingListPage() {
 
                   {!isLoadingGroupedItems && groupedItems.length > 0 && (
                     <div className="mt-4 space-y-4">
-                      {groupedItems.map((group) => (
+                      {groupedItems.filter(group => group.items.some(item => !hideCompleted || !item.isChecked)).map((group) => (
                         <section
                           key={`${group.categoryId ?? "none"}-${group.categoryName ?? "none"}`}
                         >
@@ -783,7 +788,7 @@ export default function ShoppingListPage() {
                             {group.categoryName ?? "Custom items"}
                           </h4>
                           <ul className="mt-2 space-y-2">
-                            {group.items.map((item) => (
+                            {group.items.filter(item => !hideCompleted || !item.isChecked).map((item) => (
                               <li
                                 key={item.id}
                                 className="flex justify-between gap-4 text-sm text-emerald-900"
@@ -803,11 +808,12 @@ export default function ShoppingListPage() {
                 </div>
               )}
 
+              {hideCompleted && shoppingList.items.length > 0 && shoppingList.items.every(item => item.isChecked) && <p className="mt-4 text-sm text-slate-600">All items are completed. Turn off “Hide completed items” to view them.</p>}
               {shoppingList.items.length === 0 ? (
                 <ShoppingListItemsEmptyState />
               ) : (
                 <ul className="mt-4 space-y-3">
-                  {shoppingList.items.map((item) => (
+                  {shoppingList.items.filter(item => !hideCompleted || !item.isChecked).map((item) => (
                     <li
                       key={item.id}
                       className="space-y-3 border-b border-slate-100 pb-3 text-sm last:border-b-0 last:pb-0"
