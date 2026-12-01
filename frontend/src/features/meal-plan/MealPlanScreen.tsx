@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import Notice from "@/components/ui/Notice";
+import { useConfirm } from "@/components/ui/ConfirmProvider";
 import type { MealPlanItem } from "@/lib/api/types";
 import { useAsyncList } from "@/lib/use-async-list";
 import { useFeedback } from "@/lib/use-feedback";
@@ -11,6 +12,7 @@ import MealPlanRow from "./MealPlanRow";
 
 export default function MealPlanScreen() {
   const feedback = useFeedback();
+  const confirm = useConfirm();
   const [loadError, setLoadError] = useState<string | null>(null);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -39,7 +41,14 @@ export default function MealPlanScreen() {
   async function clearRange() {
     feedback.clear();
 
-    if (!window.confirm("Remove every planned meal in the selected date range?")) {
+    const confirmed = await confirm({
+      title: "Clear the selected range?",
+      message: "Every planned meal between the start and end date will be removed.",
+      confirmLabel: "Clear range",
+      tone: "danger"
+    });
+
+    if (!confirmed) {
       return;
     }
 
@@ -102,7 +111,7 @@ export default function MealPlanScreen() {
         <p className="page-description">View recipes you have added to your meal plan.</p>
       </div>
 
-      <Notice message={feedback.message} />
+      <Notice message={feedback.message} tone="success" />
       <Notice message={feedback.errorMessage ?? loadError} tone="error" />
 
       <div className="flex flex-wrap gap-3">

@@ -20,7 +20,7 @@ export default function ShoppingListsScreen() {
         <p className="page-description">View generated shopping lists and check off items as you shop.</p>
       </div>
 
-      <Notice message={state.feedback.message} />
+      <Notice message={state.feedback.message} tone="success" />
       <Notice message={state.feedback.errorMessage} tone="error" />
       <Notice message={state.loadError} tone="error" />
 

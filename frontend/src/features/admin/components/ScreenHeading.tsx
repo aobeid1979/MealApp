@@ -16,7 +16,7 @@ export default function ScreenHeading({ title, description, feedback }: ScreenHe
         <p className="page-description">{description}</p>
       </div>
 
-      <Notice message={feedback.message} />
+      <Notice message={feedback.message} tone="success" />
       <Notice message={feedback.errorMessage} tone="error" />
     </>
   );

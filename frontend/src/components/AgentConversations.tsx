@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useConfirm } from "@/components/ui/ConfirmProvider";
 import { clearAuthSession, getRole, getValidToken, setRedirectPath } from "@/lib/auth";
 import { createTurnRequestId } from "@/lib/agent-request";
 import {
@@ -15,6 +16,7 @@ type Attempt = { conversationId: string; requestId: string; message: string };
 
 export default function AgentConversations() {
   const router = useRouter();
+  const confirm = useConfirm();
   const [list, setList] = useState<ConversationList>({ items: [], page: 1, hasMore: false });
   const [details, setDetails] = useState<ConversationDetails | null>(null);
   const [input, setInput] = useState("");
@@ -90,8 +92,14 @@ export default function AgentConversations() {
     });
   }
 
-  function remove(conversation: ConversationSummary) {
-    if (!window.confirm(`Delete "${conversation.title}" and its messages?`)) return;
+  async function remove(conversation: ConversationSummary) {
+    const confirmed = await confirm({
+      title: "Delete this conversation?",
+      message: `"${conversation.title}" and all its messages will be deleted. This cannot be undone.`,
+      confirmLabel: "Delete conversation",
+      tone: "danger"
+    });
+    if (!confirmed) return;
     void action(async () => {
       await request(`conversations/${conversation.id}`, (v): v is { message: string } =>
         !!v && typeof v === "object" && "message" in v && typeof v.message === "string", { method: "DELETE" });

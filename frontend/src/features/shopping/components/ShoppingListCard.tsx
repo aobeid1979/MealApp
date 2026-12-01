@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useConfirm } from "@/components/ui/ConfirmProvider";
 import type { ShoppingList } from "@/lib/api/types";
 import type { ShoppingListsState } from "../useShoppingLists";
 import { formatDate, visibleItems } from "../format";
@@ -15,6 +16,7 @@ type ShoppingListCardProps = {
 };
 
 export default function ShoppingListCard({ list, state }: ShoppingListCardProps) {
+  const confirm = useConfirm();
   const [isRenaming, setIsRenaming] = useState(false);
   const [newName, setNewName] = useState(list.name);
   const [isGroupedOpen, setIsGroupedOpen] = useState(false);
@@ -39,7 +41,14 @@ export default function ShoppingListCard({ list, state }: ShoppingListCardProps)
   async function clearItems() {
     state.feedback.clear();
 
-    if (!window.confirm("Clear all items from this shopping list?")) {
+    const confirmed = await confirm({
+      title: "Clear this shopping list?",
+      message: `All items in "${list.name}" will be removed.`,
+      confirmLabel: "Clear list",
+      tone: "danger"
+    });
+
+    if (!confirmed) {
       return;
     }
 
@@ -49,6 +58,21 @@ export default function ShoppingListCard({ list, state }: ShoppingListCardProps)
       await state.clearItems(list.id);
     } finally {
       setIsClearing(false);
+    }
+  }
+
+  async function deleteList() {
+    state.feedback.clear();
+
+    const confirmed = await confirm({
+      title: "Delete this shopping list?",
+      message: `"${list.name}" and all its items will be deleted. This cannot be undone.`,
+      confirmLabel: "Delete list",
+      tone: "danger"
+    });
+
+    if (confirmed) {
+      await state.deleteList(list.id);
     }
   }
 
@@ -79,7 +103,7 @@ export default function ShoppingListCard({ list, state }: ShoppingListCardProps)
           >
             {isClearing ? "Clearing..." : "Clear Shopping List"}
           </button>
-          <button type="button" onClick={() => state.deleteList(list.id)} className="danger-button px-3 py-1 text-xs">Delete List</button>
+          <button type="button" onClick={deleteList} className="danger-button px-3 py-1 text-xs">Delete List</button>
         </div>
 
         {isRenaming && (
