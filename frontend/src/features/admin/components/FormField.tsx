@@ -1,3 +1,5 @@
+import { SelectField, TextareaField, TextField } from "@/components/ui/Field";
+
 export type FieldOption = { value: string; label: string };
 
 export type FieldConfig = {
@@ -20,49 +22,37 @@ type FormFieldProps = {
   onChange: (value: string) => void;
 };
 
+/** One admin form field, drawn with the shared design-system fields. */
 export default function FormField({ id, field, value, onChange }: FormFieldProps) {
-  return (
-    <div>
-      <label className="form-label" htmlFor={id}>
-        {field.label}
-      </label>
+  const common = {
+    id,
+    label: field.label,
+    value,
+    required: field.required
+  };
 
-      {field.type === "textarea" ? (
-        <textarea
-          id={id}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          rows={field.rows ?? 4}
-          required={field.required}
-          className="form-input"
-        />
-      ) : field.type === "select" ? (
-        <select
-          id={id}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          required={field.required}
-          className="form-input"
-        >
-          <option value="">{field.placeholderOption ?? "Select"}</option>
-          {(field.options ?? []).map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      ) : (
-        <input
-          id={id}
-          type={field.type === "number" ? "number" : "text"}
-          min={field.min}
-          step={field.step}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          required={field.required}
-          className="form-input"
-        />
-      )}
-    </div>
+  if (field.type === "textarea") {
+    return <TextareaField {...common} rows={field.rows ?? 4} onChange={(event) => onChange(event.target.value)} />;
+  }
+
+  if (field.type === "select") {
+    return (
+      <SelectField
+        {...common}
+        placeholder={field.placeholderOption ?? "Select"}
+        options={field.options ?? []}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    );
+  }
+
+  return (
+    <TextField
+      {...common}
+      type={field.type === "number" ? "number" : "text"}
+      min={field.min}
+      step={field.step}
+      onChange={(event) => onChange(event.target.value)}
+    />
   );
 }

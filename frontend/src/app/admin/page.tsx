@@ -1,14 +1,11 @@
 import Link from "next/link";
 import { adminSections } from "@/features/admin/sections";
+import PageHeader from "@/components/ui/PageHeader";
 
 export default function AdminOverviewPage() {
   return (
     <section className="page-section">
-      <div className="page-heading">
-        <p className="eyebrow">Admin</p>
-        <h1 className="page-title">Admin Dashboard</h1>
-        <p className="page-description">Choose what you want to manage.</p>
-      </div>
+      <PageHeader eyebrow="Admin" title="Admin Dashboard" description="Choose what you want to manage." />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {adminSections.map((section) => (

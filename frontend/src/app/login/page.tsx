@@ -10,6 +10,8 @@ import {
   getRedirectPath,
   saveAuthSession
 } from "@/lib/auth";
+import Alert from "@/components/ui/Alert";
+import { TextField } from "@/components/ui/Field";
 
 type LoginResult = {
   message: string;
@@ -132,40 +134,27 @@ export default function LoginPage() {
       </p>
 
       <form className="mt-6 space-y-4" method="post" noValidate onSubmit={handleSubmit}>
-        <div>
-          <label className="form-label" htmlFor="email">
-            Email
-          </label>
-          <input
-            id="email"
-            name="email"
-            type="email"
-            autoComplete="username"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            required
-            className="form-input"
-          />
-        </div>
+        <TextField
+          label="Email"
+          id="email"
+          name="email"
+          type="email"
+          autoComplete="username"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          required
+        />
 
-        <div>
-          <label
-            className="form-label"
-            htmlFor="password"
-          >
-            Password
-          </label>
-          <input
-            id="password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            required
-            className="form-input"
-          />
-        </div>
+        <TextField
+          label="Password"
+          id="password"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          required
+        />
 
         <button
           type="submit"
@@ -179,9 +168,9 @@ export default function LoginPage() {
       <p className="mt-3 text-sm text-slate-600">After five failed attempts, sign-in is paused for five minutes. Wait before trying again.</p>
 
       {message && (
-        <div className="error-panel mt-4" role="alert">
+        <Alert tone="danger" className="mt-4">
           {message}
-        </div>
+        </Alert>
       )}
     </section>
   );

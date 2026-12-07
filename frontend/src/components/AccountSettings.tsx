@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import { Account, accountRequest, syncAccountSession } from "@/features/account/api";
 import { clearAuthSession, clearRedirectPath } from "@/lib/auth";
+import Alert from "@/components/ui/Alert";
 
 export default function AccountSettings({ account, onChange, onDeleted }: { account: Account; onChange: (account: Account) => void; onDeleted: () => void }) {
   const [busy, setBusy] = useState(false);
@@ -38,7 +39,7 @@ export default function AccountSettings({ account, onChange, onDeleted }: { acco
 
   return <section className="app-card p-6 sm:p-8">
     <h2 className="text-xl font-semibold">Account settings</h2>
-    {message && <p role={error ? "alert" : "status"} className={error ? "error-panel mt-4" : "status-panel mt-4"}>{message}</p>}
+    {message && <Alert tone={error ? "danger" : "success"} className="mt-4">{message}</Alert>}
     <fieldset disabled={busy} className="mt-5 space-y-8">
       <form onSubmit={event => submit(event, "profile")} className="space-y-3" key={`${account.firstName}:${account.lastName}`}>
         <h3 className="font-semibold">Your name</h3>

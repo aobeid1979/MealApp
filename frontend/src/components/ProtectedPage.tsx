@@ -4,6 +4,7 @@ import { Fragment, ReactNode, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { setRedirectPath } from "@/lib/auth";
 import { useSession, type Session } from "@/lib/use-session";
+import { LoadingState } from "@/components/ui/States";
 
 type ProtectedPageProps = {
   /** Roles allowed to see the page. Leave out to allow any signed-in user. */
@@ -53,11 +54,7 @@ export default function ProtectedPage({ roles, keepContentAfterSignOut = false, 
   }
 
   if (!session || !hasAllowedRole) {
-    return (
-      <p className="status-panel" role="status">
-        Checking access...
-      </p>
-    );
+    return <LoadingState label="Checking access..." />;
   }
 
   return <Fragment key={session.token}>{children}</Fragment>;

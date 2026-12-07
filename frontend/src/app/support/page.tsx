@@ -6,6 +6,8 @@ import { getErrorMessage } from "@/lib/api/client";
 import { setRedirectPath } from "@/lib/auth";
 import { useSession } from "@/lib/use-session";
 import { supportApi } from "@/features/account/api";
+import PageHeader from "@/components/ui/PageHeader";
+import Alert from "@/components/ui/Alert";
 
 type SupportErrors = {
   title?: string;
@@ -109,14 +111,11 @@ export default function SupportPage() {
 
   return (
     <section className="page-section">
-      <div className="page-heading">
-        <p className="eyebrow">Support</p>
-        <h1 className="page-title">How can we help?</h1>
-        <p className="page-description">
-          Send a support request, share feedback, or describe a problem you found
-          while using MealApp.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Support"
+        title="How can we help?"
+        description="Send a support request, share feedback, or describe a problem you found while using MealApp."
+      />
 
       <div className="grid gap-6 lg:grid-cols-[1.4fr_0.8fr]">
         <form className="app-card space-y-5 p-6 sm:p-8" onSubmit={handleSubmit}>
@@ -272,8 +271,8 @@ export default function SupportPage() {
             </p>
           </div>
 
-          {message && <div className="status-panel">{message}</div>}
-          {apiError && <div className="error-panel">{apiError}</div>}
+          {message && <Alert tone="success">{message}</Alert>}
+          {apiError && <Alert tone="danger">{apiError}</Alert>}
 
           <button type="submit" disabled={isSubmitting} className="primary-button">
             {isSubmitting ? "Sending..." : "Send"}

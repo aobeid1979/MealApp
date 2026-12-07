@@ -4,12 +4,15 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useState } from "react";
 import { authApi } from "@/features/account/api";
+import Alert from "@/components/ui/Alert";
+import { LoadingState } from "@/components/ui/States";
+import { TextField } from "@/components/ui/Field";
 
 
 
 export default function VerifyEmailPage() {
   return (
-    <Suspense fallback={<p className="status-panel">Loading...</p>}>
+    <Suspense fallback={<LoadingState label="Loading..." />}>
       <VerifyEmailForm />
     </Suspense>
   );
@@ -92,40 +95,31 @@ function VerifyEmailForm() {
       </p>
 
       <form className="mt-6 space-y-4" noValidate onSubmit={handleVerify}>
-        <div>
-          <label className="form-label" htmlFor="email">
-            Email
-          </label>
-          <input
-            id="email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            required
-            className="form-input"
-          />
-        </div>
+        <TextField
+          label="Email"
+          id="email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          required
+        />
 
-        <div>
-          <label className="form-label" htmlFor="code">
-            Verification code
-          </label>
-          <input
-            id="code"
-            name="code"
-            type="text"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            maxLength={6}
-            placeholder="123456"
-            value={code}
-            onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))}
-            required
-            className="form-input tracking-widest"
-          />
-        </div>
+        <TextField
+          label="Verification code"
+          id="code"
+          name="code"
+          type="text"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={6}
+          placeholder="123456"
+          value={code}
+          onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))}
+          required
+          className="tracking-widest"
+        />
 
         <button type="submit" disabled={isVerifying || isResending} className="primary-button w-full">
           {isVerifying ? "Verifying..." : "Verify email"}
@@ -142,16 +136,9 @@ function VerifyEmailForm() {
       </button>
 
       {message && (
-        <div
-          role={isError ? "alert" : "status"}
-          className={
-            isError
-              ? "error-panel mt-4"
-              : "mt-4 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
-          }
-        >
+        <Alert tone={isError ? "danger" : "success"} className="mt-4">
           {message}
-        </div>
+        </Alert>
       )}
 
       <p className="mt-6 text-sm text-slate-600">

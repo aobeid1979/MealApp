@@ -4,21 +4,26 @@ import Notice from "@/components/ui/Notice";
 import { NoShoppingLists, ShoppingListsLoading } from "./components/EmptyStates";
 import ShoppingListCard from "./components/ShoppingListCard";
 import { useShoppingLists } from "./useShoppingLists";
+import PageHeader from "@/components/ui/PageHeader";
+import { CheckboxField } from "@/components/ui/Field";
 
 export default function ShoppingListsScreen() {
   const state = useShoppingLists();
 
   return (
     <section className="page-section">
-      <div className="page-heading">
-        <p className="eyebrow">Shopping List</p>
-        <h1 className="page-title">My Shopping Lists</h1>
-        <label className="mt-3 flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={state.hideCompleted} onChange={(event) => state.setHideCompleted(event.target.checked)} />
-          Hide completed items
-        </label>
-        <p className="page-description">View generated shopping lists and check off items as you shop.</p>
-      </div>
+      <PageHeader
+        eyebrow="Shopping List"
+        title="My Shopping Lists"
+        description="View generated shopping lists and check off items as you shop."
+        actions={
+          <CheckboxField
+            label="Hide completed items"
+            checked={state.hideCompleted}
+            onChange={(event) => state.setHideCompleted(event.target.checked)}
+          />
+        }
+      />
 
       <Notice message={state.feedback.message} tone="success" />
       <Notice message={state.feedback.errorMessage} tone="error" />

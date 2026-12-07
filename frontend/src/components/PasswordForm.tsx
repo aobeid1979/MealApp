@@ -5,6 +5,8 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { getErrorMessage } from "@/lib/api/client";
 import { clearAuthSession } from "@/lib/auth";
 import { authApi, type PasswordMode } from "@/features/account/api";
+import Alert from "@/components/ui/Alert";
+import { TextField } from "@/components/ui/Field";
 
 // "change-password" is wrapped in ProtectedPage by its page, so it only renders for signed-in users.
 export default function PasswordForm({ mode }: { mode: PasswordMode }) {
@@ -65,19 +67,15 @@ export default function PasswordForm({ mode }: { mode: PasswordMode }) {
       ? "Enter your account email and we’ll send you a link to choose a new password."
       : "Use at least 6 characters, including uppercase and lowercase letters, a number, and a symbol."}</p>
     {!(success && !forgot) && <form className="mt-6 space-y-4" method="post" onSubmit={submit}>
-      {forgot && <div><label className="form-label" htmlFor="email">Email</label>
-        <input className="form-input" id="email" name="email" type="email" autoComplete="username" required maxLength={254} /></div>}
-      {change && <div><label className="form-label" htmlFor="currentPassword">Current password</label>
-        <input className="form-input" id="currentPassword" name="currentPassword" type="password" autoComplete="current-password" required /></div>}
+      {forgot && <TextField label="Email" id="email" name="email" type="email" autoComplete="username" required maxLength={254} />}
+      {change && <TextField label="Current password" id="currentPassword" name="currentPassword" type="password" autoComplete="current-password" required />}
       {!forgot && <>
-        <div><label className="form-label" htmlFor="newPassword">New password</label>
-          <input className="form-input" id="newPassword" name="newPassword" type="password" autoComplete="new-password" required minLength={6} maxLength={128} /></div>
-        <div><label className="form-label" htmlFor="confirmPassword">Confirm new password</label>
-          <input className="form-input" id="confirmPassword" name="confirmPassword" type="password" autoComplete="new-password" required minLength={6} maxLength={128} /></div>
+        <TextField label="New password" id="newPassword" name="newPassword" type="password" autoComplete="new-password" required minLength={6} maxLength={128} />
+        <TextField label="Confirm new password" id="confirmPassword" name="confirmPassword" type="password" autoComplete="new-password" required minLength={6} maxLength={128} />
       </>}
       <button className="primary-button w-full" disabled={busy} type="submit">{busy ? "Please wait…" : forgot ? "Send reset link" : "Save new password"}</button>
     </form>}
-    {message && <div className={success ? "mt-4 text-sm text-green-800" : "error-panel mt-4"} role={success ? "status" : "alert"}>{message}</div>}
+    {message && <Alert tone={success ? "success" : "danger"} className="mt-4">{message}</Alert>}
     <div className="mt-6 flex flex-wrap gap-4 text-sm">
       <Link className="underline" href="/login">Back to login</Link>
       {!forgot && <Link className="underline" href="/forgot-password">Request a new reset link</Link>}

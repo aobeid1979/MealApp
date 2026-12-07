@@ -11,6 +11,9 @@ import { formatCalendarDate } from "@/lib/dates";
 import { mealPlanApi } from "@/features/meal-plan/api";
 import { favoriteApi } from "@/features/recipes/api";
 import { shoppingApi } from "@/features/shopping/api";
+import PageHeader from "@/components/ui/PageHeader";
+import { ButtonLink } from "@/components/ui/Button";
+import Alert from "@/components/ui/Alert";
 
 export default function ProfilePage() {
   return (
@@ -73,16 +76,14 @@ function ProfileScreen() {
 
   return (
     <section className="page-section">
-      <div className="page-heading">
-        <p className="eyebrow">Profile</p>
-        <h1 className="page-title">My Profile</h1>
-        <Link href="/change-password" className="mt-3 inline-block text-sm underline">Change password</Link>
-        <p className="page-description">
-          Manage your account, preferences and saved meals.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Profile"
+        title="My Profile"
+        description="Manage your account, preferences and saved meals."
+        actions={<ButtonLink href="/change-password" variant="secondary">Change password</ButtonLink>}
+      />
 
-      {message && <div className="status-panel">{message}</div>}
+      {message && <Alert tone="info">{message}</Alert>}
 
       <div className="app-card p-6 sm:p-8">
         <div className="grid gap-4 sm:grid-cols-3">

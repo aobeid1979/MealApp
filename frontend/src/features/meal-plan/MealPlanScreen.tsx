@@ -9,6 +9,10 @@ import { useAsyncList } from "@/lib/use-async-list";
 import { useFeedback } from "@/lib/use-feedback";
 import { mealPlanApi } from "./api";
 import MealPlanRow from "./MealPlanRow";
+import PageHeader from "@/components/ui/PageHeader";
+import { EmptyState, LoadingState } from "@/components/ui/States";
+import { ButtonLink } from "@/components/ui/Button";
+import { TextField } from "@/components/ui/Field";
 
 export default function MealPlanScreen() {
   const feedback = useFeedback();
@@ -105,11 +109,11 @@ export default function MealPlanScreen() {
 
   return (
     <section className="page-section">
-      <div className="page-heading">
-        <p className="eyebrow">Meal Plan</p>
-        <h1 className="page-title">My Meal Plan</h1>
-        <p className="page-description">View recipes you have added to your meal plan.</p>
-      </div>
+      <PageHeader
+        eyebrow="Meal Plan"
+        title="My Meal Plan"
+        description="The recipes you plan to cook. Generate one shopping list for all of them."
+      />
 
       <Notice message={feedback.message} tone="success" />
       <Notice message={feedback.errorMessage ?? loadError} tone="error" />
@@ -126,23 +130,21 @@ export default function MealPlanScreen() {
       <div className="app-card p-5">
         <h2 className="text-lg font-semibold tracking-normal">Date range</h2>
         <div className="mt-4 grid gap-4 md:grid-cols-[1fr_1fr_auto_auto] md:items-end">
-          <label className="form-label">
-            Start date
-            <input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} className="form-input" />
-          </label>
-          <label className="form-label">
-            End date
-            <input type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} className="form-input" />
-          </label>
+          <TextField label="Start date" type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
+          <TextField label="End date" type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
           <button type="button" onClick={filterByRange} className="secondary-button">Filter</button>
           <button type="button" onClick={clearRange} className="danger-button">Clear selected range</button>
         </div>
       </div>
 
       {mealPlans.isLoading ? (
-        <div className="status-panel" role="status">Loading meal plan...</div>
+        <LoadingState label="Loading meal plan..." />
       ) : loadError ? null : mealPlans.items.length === 0 ? (
-        <div className="status-panel">No planned recipes yet.</div>
+        <EmptyState
+          title="No planned recipes yet."
+          description="Open a recipe and choose Add to Meal Plan to plan when you will cook it."
+          action={<ButtonLink href="/recipes">Browse recipes</ButtonLink>}
+        />
       ) : (
         <div className="space-y-3">
           {mealPlans.items.map((mealPlan) => (

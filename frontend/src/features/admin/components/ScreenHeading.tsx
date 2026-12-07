@@ -1,5 +1,6 @@
 import Notice from "@/components/ui/Notice";
 import type { useFeedback } from "@/lib/use-feedback";
+import PageHeader from "@/components/ui/PageHeader";
 
 type ScreenHeadingProps = {
   title: string;
@@ -10,11 +11,7 @@ type ScreenHeadingProps = {
 export default function ScreenHeading({ title, description, feedback }: ScreenHeadingProps) {
   return (
     <>
-      <div className="page-heading">
-        <p className="eyebrow">Admin</p>
-        <h1 className="page-title">{title}</h1>
-        <p className="page-description">{description}</p>
-      </div>
+      <PageHeader eyebrow="Admin" title={title} description={description} />
 
       <Notice message={feedback.message} tone="success" />
       <Notice message={feedback.errorMessage} tone="error" />

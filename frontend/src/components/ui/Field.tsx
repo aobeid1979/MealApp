@@ -73,8 +73,9 @@ export function SelectField({
   className,
   options,
   placeholder,
+  children,
   ...props
-}: FieldProps & SelectHTMLAttributes<HTMLSelectElement> & { options: Option[]; placeholder?: string }) {
+}: FieldProps & SelectHTMLAttributes<HTMLSelectElement> & { options?: Option[]; placeholder?: string }) {
   const generatedId = useId();
   const fieldId = id ?? generatedId;
 
@@ -82,11 +83,13 @@ export function SelectField({
     <FieldShell id={fieldId} label={label} hint={hint} error={error}>
       <select {...props} {...controlProps(fieldId, { label, hint, error }, className)}>
         {placeholder !== undefined && <option value="">{placeholder}</option>}
-        {options.map((option) => (
+        {options?.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
           </option>
         ))}
+        {/* Options can also be written out as children. */}
+        {children}
       </select>
     </FieldShell>
   );

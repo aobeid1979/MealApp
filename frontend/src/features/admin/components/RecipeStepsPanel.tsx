@@ -6,6 +6,7 @@ import type { Recipe, RecipeStep } from "@/lib/api/types";
 import { useAsyncList } from "@/lib/use-async-list";
 import type { useFeedback } from "@/lib/use-feedback";
 import { recipeStepApi } from "@/features/recipes/api";
+import { TextField, TextareaField } from "@/components/ui/Field";
 
 type RecipeStepsPanelProps = {
   recipe: Recipe | null;
@@ -89,15 +90,9 @@ function RecipeStepsEditor({ recipe, feedback }: { recipe: Recipe; feedback: Rec
   return (
     <>
       <form className="mt-5 grid gap-4 lg:grid-cols-[160px_1fr_auto]" onSubmit={handleSubmit}>
-        <div>
-          <label className="form-label" htmlFor="step-number">Step number</label>
-          <input id="step-number" type="number" min="1" value={stepNumber} onChange={(event) => setStepNumber(event.target.value)} required className="form-input" />
-        </div>
+        <TextField label="Step number" id="step-number" type="number" min="1" value={stepNumber} onChange={(event) => setStepNumber(event.target.value)} required />
 
-        <div>
-          <label className="form-label" htmlFor="step-instruction">Instruction</label>
-          <textarea id="step-instruction" value={instruction} onChange={(event) => setInstruction(event.target.value)} rows={3} required className="form-input" />
-        </div>
+        <TextareaField label="Instruction" id="step-instruction" value={instruction} onChange={(event) => setInstruction(event.target.value)} rows={3} required />
 
         <div className="flex flex-wrap items-end gap-2">
           <button type="submit" disabled={isSubmitting} className="primary-button">

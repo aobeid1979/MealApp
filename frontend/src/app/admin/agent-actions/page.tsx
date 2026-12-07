@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { clearAuthSession, getValidToken, setRedirectPath } from "@/lib/auth";
 import { AgentApiError, isAction, isActionList, PendingAction, readAgentResponse } from "@/lib/agent-response";
+import Alert from "@/components/ui/Alert";
+import { EmptyState, LoadingState } from "@/components/ui/States";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -83,12 +85,12 @@ function PendingActions() {
       <h1 className="page-title">Pending agent proposals</h1>
       <div className="flex gap-2"><Link href="/assistant" className="secondary-button">Assistant</Link><button className="secondary-button" disabled={loading || busyIds.length > 0} onClick={() => { setError(null); void load(); }}>Refresh</button></div>
     </div>
-    {error && <p role="alert" className="error-panel">{error}</p>}
-    {result && <div role="status" className="status-panel">
+    {error && <Alert tone="danger">{error}</Alert>}
+    {result && <Alert tone={result.status === "Executed" ? "success" : "info"}>
       {result.status === "Executed" ? <><p>Approved and published. Created Recipe ID: {result.recipeId}</p>{result.recipeId && <Link href={`/recipes/${result.recipeId}`} className="secondary-button mt-3">View recipe</Link>}</> : <p>Proposal rejected. No recipe was published.</p>}
-    </div>}
-    {loading && <p className="status-panel" role="status">Loading proposals...</p>}
-    {!loading && !error && actions.length === 0 && <p className="status-panel">No pending proposals.</p>}
+    </Alert>}
+    {loading && <LoadingState label="Loading proposals..." variant="inline" />}
+    {!loading && !error && actions.length === 0 && <EmptyState variant="inline" title="No pending proposals." description="Recipes the assistant proposes will wait here for your review." />}
     {actions.map(action => <article key={action.actionId} className="app-card space-y-5 p-5">
       <div><p className="text-sm text-slate-600 break-words">{action.actionType} · {action.actionId.slice(0, 8)} · {action.status}</p><h2 className="mt-2 text-xl font-bold break-words">{action.payload.name}</h2><p className="mt-1 text-sm text-slate-600">{new Date(action.createdAt).toLocaleString()}</p></div>
       {action.payload.description && <p className="whitespace-pre-wrap break-words">{action.payload.description}</p>}

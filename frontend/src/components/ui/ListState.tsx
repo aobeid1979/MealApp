@@ -1,4 +1,5 @@
 import { ReactNode } from "react";
+import { EmptyState, LoadingState } from "./States";
 
 type ListStateProps = {
   isLoading: boolean;
@@ -8,12 +9,20 @@ type ListStateProps = {
   children: ReactNode;
 };
 
-/** Shows a loading text, an empty text, or the list itself. */
+/** Shows a loading line, an empty message, or the list itself. */
 export default function ListState({ isLoading, isEmpty, loadingText, emptyText, children }: ListStateProps) {
-  if (isLoading || isEmpty) {
+  if (isLoading) {
     return (
-      <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
-        {isLoading ? loadingText : emptyText}
+      <div className="mt-5">
+        <LoadingState label={loadingText} variant="inline" />
+      </div>
+    );
+  }
+
+  if (isEmpty) {
+    return (
+      <div className="mt-5">
+        <EmptyState title={emptyText} variant="inline" />
       </div>
     );
   }

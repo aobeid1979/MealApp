@@ -11,6 +11,9 @@ import { useSession } from "@/lib/use-session";
 import { mealPlanApi } from "@/features/meal-plan/api";
 import { recipeDetailsApi } from "@/features/recipes/api";
 import { useFavoriteRecipes } from "@/features/recipes/useFavoriteRecipes";
+import Alert from "@/components/ui/Alert";
+import { LoadingState } from "@/components/ui/States";
+import { TextField } from "@/components/ui/Field";
 
 
 
@@ -94,17 +97,15 @@ export default function RecipeDetailsPage() {
 
   if (isLoading) {
     return (
-      <section className="status-panel">
-        Loading recipe details...
-      </section>
+      <LoadingState label="Loading recipe details..." />
     );
   }
 
   if (!recipe || errorMessage) {
     return (
-      <section className="error-panel">
+      <Alert tone="danger" title="Recipe could not be shown">
         {errorMessage ?? "Recipe details could not be loaded."}
-      </section>
+      </Alert>
     );
   }
 
@@ -300,37 +301,27 @@ export default function RecipeDetailsPage() {
             </div>
 
             <div className="mt-5 space-y-4">
-              <div>
-                <label className="form-label" htmlFor="planned-date">
-                  Date
-                </label>
-                <input
-                  id="planned-date"
-                  type="date"
-                  value={plannedDate}
-                  onChange={(event) => setPlannedDate(event.target.value)}
-                  className="form-input"
-                  required
-                />
-              </div>
+              <TextField
+                label="Date"
+                id="planned-date"
+                type="date"
+                value={plannedDate}
+                onChange={(event) => setPlannedDate(event.target.value)}
+                required
+              />
 
-              <div>
-                <label className="form-label" htmlFor="meal-plan-servings">
-                  Servings
-                </label>
-                <input
-                  id="meal-plan-servings"
-                  type="number"
-                  min="1"
-                  step="1"
-                  value={mealPlanServings}
-                  onChange={(event) =>
+              <TextField
+                label="Servings"
+                id="meal-plan-servings"
+                type="number"
+                min="1"
+                step="1"
+                value={mealPlanServings}
+                onChange={(event) =>
                     setMealPlanServings(Number(event.target.value))
                   }
-                  className="form-input"
-                  required
-                />
-              </div>
+                required
+              />
 
               {mealPlanValidationErrors.length > 0 && (
                 <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">

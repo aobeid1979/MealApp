@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import PageHeader from "@/components/ui/PageHeader";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useConfirm } from "@/components/ui/ConfirmProvider";
@@ -10,6 +11,8 @@ import {
   AgentApiError, ChatReply, ConversationDetails, ConversationList, ConversationSummary,
   isConversation, isConversationDetails, isConversationList, isConversationReply, readAgentResponse
 } from "@/lib/agent-response";
+import Alert from "@/components/ui/Alert";
+import { EmptyState, LoadingState } from "@/components/ui/States";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 type Attempt = { conversationId: string; requestId: string; message: string };
@@ -133,7 +136,7 @@ export default function AgentConversations() {
   }
 
   return <section className="page-section">
-    <div className="page-heading"><h1 className="page-title">MealApp Assistant</h1></div>
+    <PageHeader eyebrow="Assistant" title="MealApp Assistant" description="Ask for recipe ideas or help planning your meals." />
     <div className="grid gap-6 md:grid-cols-[240px_minmax(0,1fr)]">
       <aside className="space-y-3 border-b border-slate-200 pb-4 md:border-b-0 md:border-r md:pr-4">
         <button className="primary-button w-full" onClick={create} disabled={working}>New Chat</button>
@@ -151,9 +154,9 @@ export default function AgentConversations() {
         </div>
       </aside>
       <div className="min-w-0 space-y-4">
-        {working && <p role="status" className="status-panel">{sending ? "Thinking..." : "Loading conversations..."}</p>}
-        {error && <p role="alert" className="error-panel">{error}</p>}
-        {!details && !working && <p className="status-panel">Start a new chat or choose a conversation.</p>}
+        {working && <LoadingState label={sending ? "Thinking..." : "Loading conversations..."} variant="inline" />}
+        {error && <Alert tone="danger">{error}</Alert>}
+        {!details && !working && <EmptyState variant="inline" title="No conversation open" description="Start a new chat or choose a conversation." />}
         {details && <>
           <h2 className="text-lg font-semibold break-words">{details.conversation.title}</h2>
           {details.hasMore && <button className="secondary-button" disabled={working} onClick={() => void action(async () => {
@@ -161,7 +164,7 @@ export default function AgentConversations() {
             setDetails({ ...older, messages: [...older.messages, ...details.messages] });
           })}>Load older messages</button>}
           <div className="min-h-64 space-y-5" role="log" aria-label="Conversation" aria-live="polite">
-            {!details.messages.length && <p className="status-panel">What would you like to cook?</p>}
+            {!details.messages.length && <EmptyState variant="inline" title="What would you like to cook?" description="Ask for a recipe idea, or for help planning your week." />}
             {details.messages.map((m, index) => <article key={m.id} className={`rounded-lg border p-4 ${m.role === "User" ? "ml-4 border-emerald-200 bg-emerald-50" : "mr-4 border-slate-200 bg-white"}`}>
               <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                 <span className="font-semibold">{m.role === "User" ? "You" : "Assistant"}</span>

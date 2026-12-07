@@ -6,6 +6,7 @@ import type { Recipe, RecipeTool } from "@/lib/api/types";
 import { useAsyncList } from "@/lib/use-async-list";
 import type { useFeedback } from "@/lib/use-feedback";
 import { recipeToolApi } from "@/features/recipes/api";
+import { TextField } from "@/components/ui/Field";
 
 type RecipeToolsPanelProps = {
   recipe: Recipe | null;
@@ -86,10 +87,7 @@ function RecipeToolsEditor({ recipe, feedback }: { recipe: Recipe; feedback: Rec
   return (
     <>
       <form className="mt-5 grid gap-4 sm:grid-cols-[1fr_auto]" onSubmit={handleSubmit}>
-        <div>
-          <label className="form-label" htmlFor="tool-name">Tool name</label>
-          <input id="tool-name" type="text" value={toolName} onChange={(event) => setToolName(event.target.value)} required className="form-input" />
-        </div>
+        <TextField label="Tool name" id="tool-name" type="text" value={toolName} onChange={(event) => setToolName(event.target.value)} required />
 
         <div className="flex flex-wrap items-end gap-2">
           <button type="submit" disabled={isSubmitting} className="primary-button">

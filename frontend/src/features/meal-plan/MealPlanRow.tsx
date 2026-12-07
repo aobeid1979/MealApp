@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { MealPlanItem } from "@/lib/api/types";
 import { formatCalendarDate, toDateInputValue } from "@/lib/dates";
+import { TextField } from "@/components/ui/Field";
 
 type MealPlanRowProps = {
   mealPlan: MealPlanItem;
@@ -38,21 +39,15 @@ export default function MealPlanRow({ mealPlan, onSave, onRemove, onStartEditing
         </p>
         {isEditing && (
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <label className="form-label">
-              Servings
-              <input
-                type="number"
-                min="1"
-                max="50"
-                value={servings}
-                onChange={(event) => setServings(event.target.value)}
-                className="form-input"
-              />
-            </label>
-            <label className="form-label">
-              Planned date
-              <input type="date" value={plannedDate} onChange={(event) => setPlannedDate(event.target.value)} className="form-input" />
-            </label>
+            <TextField
+              label="Servings"
+              type="number"
+              min="1"
+              max="50"
+              value={servings}
+              onChange={(event) => setServings(event.target.value)}
+            />
+            <TextField label="Planned date" type="date" value={plannedDate} onChange={(event) => setPlannedDate(event.target.value)} />
           </div>
         )}
       </div>

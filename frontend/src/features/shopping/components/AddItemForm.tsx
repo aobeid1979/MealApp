@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import type { Ingredient, Unit } from "@/lib/api/types";
 import UnitSelect from "./UnitSelect";
+import { TextField } from "@/components/ui/Field";
 
 type AddItemFormProps = {
   shoppingListId: number;
@@ -55,17 +56,14 @@ export default function AddItemForm({ shoppingListId, ingredients, units, onAdd 
             ))}
           </datalist>
         </label>
-        <label className="form-label">
-          Quantity
-          <input
-            type="number"
-            min="0.01"
-            step="0.01"
-            value={quantity}
-            onChange={(event) => setQuantity(event.target.value)}
-            className="form-input"
-          />
-        </label>
+        <TextField
+          label="Quantity"
+          type="number"
+          min="0.01"
+          step="0.01"
+          value={quantity}
+          onChange={(event) => setQuantity(event.target.value)}
+        />
         <label className="form-label">
           Unit
           <UnitSelect units={units} value={unitId} onChange={setUnitId} />

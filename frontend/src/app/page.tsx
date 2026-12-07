@@ -6,6 +6,9 @@ import { getErrorMessage } from "@/lib/api/client";
 import type { Category, Recipe } from "@/lib/api/types";
 import { categoryApi } from "@/features/catalog/api";
 import { searchRecipes } from "@/features/recipes/api";
+import RecipeCard from "@/features/recipes/components/RecipeCard";
+import Alert from "@/components/ui/Alert";
+import { EmptyState, LoadingState } from "@/components/ui/States";
 
 
 
@@ -82,17 +85,17 @@ export default function Home() {
           </Link>
         </div>
 
-        {isLoading && <div className="status-panel">Loading featured recipes...</div>}
-        {errorMessage && <div className="error-panel">{errorMessage}</div>}
+        {isLoading && <LoadingState label="Loading featured recipes..." variant="inline" />}
+        {errorMessage && <Alert tone="danger">{errorMessage}</Alert>}
 
         {!isLoading && !errorMessage && featuredRecipes.length === 0 && (
-          <div className="status-panel">No recipes found yet.</div>
+          <EmptyState variant="inline" title="No recipes yet." description="New recipes will appear here as soon as they are added." />
         )}
 
         {!isLoading && !errorMessage && featuredRecipes.length > 0 && (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {featuredRecipes.map((recipe) => (
-              <FeaturedRecipeCard key={recipe.id} recipe={recipe} />
+              <RecipeCard key={recipe.id} recipe={recipe} />
             ))}
           </div>
         )}
@@ -207,53 +210,6 @@ export default function Home() {
         </div>
       </footer>
     </div>
-  );
-}
-
-function FeaturedRecipeCard({ recipe }: { recipe: Recipe }) {
-  const hasValidImageUrl =
-    recipe.imageUrl !== null
-    && recipe.imageUrl.trim().length > 0
-    && recipe.imageUrl !== "string"
-    && URL.canParse(recipe.imageUrl);
-
-  return (
-    <article className="app-card interactive-card overflow-hidden">
-      {hasValidImageUrl ? (
-        <div
-          className="h-44 bg-cover bg-center"
-          style={{ backgroundImage: `url(${recipe.imageUrl})` }}
-          aria-label={recipe.title}
-        />
-      ) : (
-        <div className="flex h-44 items-center justify-center bg-emerald-50 text-sm font-medium text-emerald-700">
-          Recipe image
-        </div>
-      )}
-
-      <div className="space-y-4 p-4">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
-            {recipe.categoryName ?? "Recipe"}
-          </p>
-          <h3 className="mt-1 text-lg font-semibold tracking-normal text-slate-950">
-            {recipe.title}
-          </h3>
-          <p className="mt-2 line-clamp-3 text-sm leading-6 text-slate-600">
-            {recipe.description ?? "A meal ready to add to your plan."}
-          </p>
-        </div>
-
-        <div className="flex justify-between border-t border-slate-100 pt-4 text-sm text-slate-600">
-          <span>{recipe.servings} servings</span>
-          <span>{recipe.preparationTimeMinutes} min prep</span>
-        </div>
-
-        <Link href={`/recipes/${recipe.id}`} className="primary-button block text-center">
-          View Recipe
-        </Link>
-      </div>
-    </article>
   );
 }
 

@@ -6,6 +6,7 @@ import type { Ingredient, Recipe, Unit } from "@/lib/api/types";
 import { useAsyncList } from "@/lib/use-async-list";
 import type { useFeedback } from "@/lib/use-feedback";
 import { recipeIngredientApi } from "@/features/recipes/api";
+import { SelectField, TextField } from "@/components/ui/Field";
 
 type RecipeIngredientsPanelProps = {
   recipe: Recipe | null;
@@ -86,30 +87,21 @@ function RecipeIngredientsEditor({
   return (
     <>
       <form className="mt-5 grid gap-4 sm:grid-cols-[1fr_1fr_1fr_auto]" onSubmit={handleSubmit}>
-        <div>
-          <label className="form-label" htmlFor="recipe-ingredient">Ingredient</label>
-          <select id="recipe-ingredient" value={ingredientId} onChange={(event) => setIngredientId(event.target.value)} required className="form-input">
+        <SelectField label="Ingredient" id="recipe-ingredient" value={ingredientId} onChange={(event) => setIngredientId(event.target.value)} required>
             <option value="">Select ingredient</option>
             {ingredients.map((ingredient) => (
               <option key={ingredient.id} value={ingredient.id}>{ingredient.name}</option>
             ))}
-          </select>
-        </div>
+          </SelectField>
 
-        <div>
-          <label className="form-label" htmlFor="recipe-unit">Unit</label>
-          <select id="recipe-unit" value={unitId} onChange={(event) => setUnitId(event.target.value)} required className="form-input">
+        <SelectField label="Unit" id="recipe-unit" value={unitId} onChange={(event) => setUnitId(event.target.value)} required>
             <option value="">Select unit</option>
             {units.map((unit) => (
               <option key={unit.id} value={unit.id}>{unit.name} ({unit.shortName})</option>
             ))}
-          </select>
-        </div>
+          </SelectField>
 
-        <div>
-          <label className="form-label" htmlFor="recipe-quantity">Quantity</label>
-          <input id="recipe-quantity" type="number" min="0.01" step="0.01" value={quantity} onChange={(event) => setQuantity(event.target.value)} required className="form-input" />
-        </div>
+        <TextField label="Quantity" id="recipe-quantity" type="number" min="0.01" step="0.01" value={quantity} onChange={(event) => setQuantity(event.target.value)} required />
 
         <div className="flex items-end">
           <button type="submit" disabled={isSubmitting} className="primary-button w-full">

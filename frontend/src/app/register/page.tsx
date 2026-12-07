@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { authApi } from "@/features/account/api";
+import Alert from "@/components/ui/Alert";
+import { TextField } from "@/components/ui/Field";
 
 
 
@@ -79,47 +81,32 @@ export default function RegisterPage() {
       </p>
 
       <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
-        <div>
-          <label className="form-label" htmlFor="first-name">
-            First name
-          </label>
-          <input
-            id="first-name"
-            type="text"
-            value={firstName}
-            onChange={(event) => setFirstName(event.target.value)}
-            required
-            className="form-input"
-          />
-        </div>
+        <TextField
+          label="First name"
+          id="first-name"
+          type="text"
+          value={firstName}
+          onChange={(event) => setFirstName(event.target.value)}
+          required
+        />
 
-        <div>
-          <label className="form-label" htmlFor="last-name">
-            Last name
-          </label>
-          <input
-            id="last-name"
-            type="text"
-            value={lastName}
-            onChange={(event) => setLastName(event.target.value)}
-            required
-            className="form-input"
-          />
-        </div>
+        <TextField
+          label="Last name"
+          id="last-name"
+          type="text"
+          value={lastName}
+          onChange={(event) => setLastName(event.target.value)}
+          required
+        />
 
-        <div>
-          <label className="form-label" htmlFor="email">
-            Email
-          </label>
-          <input
-            id="email"
-            type="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            required
-            className="form-input"
-          />
-        </div>
+        <TextField
+          label="Email"
+          id="email"
+          type="email"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          required
+        />
 
         <div>
           <label className="form-label" htmlFor="date-of-birth">
@@ -139,33 +126,23 @@ export default function RegisterPage() {
           </p>
         </div>
 
-        <div>
-          <label className="form-label" htmlFor="password">
-            Password
-          </label>
-          <input
-            id="password"
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            required
-            className="form-input"
-          />
-        </div>
+        <TextField
+          label="Password"
+          id="password"
+          type="password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          required
+        />
 
-        <div>
-          <label className="form-label" htmlFor="confirm-password">
-            Confirm password
-          </label>
-          <input
-            id="confirm-password"
-            type="password"
-            value={confirmPassword}
-            onChange={(event) => setConfirmPassword(event.target.value)}
-            required
-            className="form-input"
-          />
-        </div>
+        <TextField
+          label="Confirm password"
+          id="confirm-password"
+          type="password"
+          value={confirmPassword}
+          onChange={(event) => setConfirmPassword(event.target.value)}
+          required
+        />
 
         <button
           type="submit"
@@ -177,15 +154,9 @@ export default function RegisterPage() {
       </form>
 
       {message && (
-        <div
-          className={
-            isError
-              ? "error-panel mt-4"
-              : "mt-4 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
-          }
-        >
+        <Alert tone={isError ? "danger" : "success"} className="mt-4">
           {message}
-        </div>
+        </Alert>
       )}
     </section>
   );

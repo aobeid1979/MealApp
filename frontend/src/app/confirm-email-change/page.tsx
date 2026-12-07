@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { accountRequest } from "@/features/account/api";
 import { clearAuthSession, peekValidToken } from "@/lib/auth";
+import Alert from "@/components/ui/Alert";
 
 export default function ConfirmEmailChangePage() {
   const credentials = useRef({ newEmail: "", token: "" });
@@ -33,7 +34,7 @@ export default function ConfirmEmailChangePage() {
     <h1 className="page-title">Confirm email change</h1>
     <p className="mt-3">Confirm your new email for the account that requested this change. You’ll sign in again afterwards.</p>
     {!done && <button className="primary-button mt-5" disabled={busy} onClick={confirm}>{busy ? "Confirming…" : "Confirm new email"}</button>}
-    {message && <p className="status-panel mt-4" role="status">{message}</p>}
+    {message && <Alert tone="info" className="mt-4">{message}</Alert>}
     <div className="mt-5 flex gap-4"><Link href="/login" className="underline">Sign in</Link><Link href="/profile" className="underline">Profile</Link></div>
   </section>;
 }
