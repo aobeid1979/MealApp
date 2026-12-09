@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import "@fontsource-variable/inter";
 import AppProviders from "@/components/AppProviders";
-import Header from "@/components/Header";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: "MealApp",
-  description: "Meal planning and shopping list frontend"
+  description: "Plan meals, find recipes and get one shopping list for the week."
 };
 
+// Shared by every page. The site (app/(site)/layout.tsx) and the admin area (app/admin/layout.tsx)
+// each add their own header and navigation.
 export default function RootLayout({
   children
 }: Readonly<{
@@ -17,14 +18,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
-        <AppProviders>
-          <div className="min-h-screen">
-            <Header />
-            <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
-              {children}
-            </main>
-          </div>
-        </AppProviders>
+        <AppProviders>{children}</AppProviders>
       </body>
     </html>
   );
