@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Text.Json;
+using MealApp.Services.WebSearch;
+using Microsoft.Extensions.Options;
 
 namespace MealApp.Services.AgentTools;
 
@@ -16,7 +18,8 @@ public class ToolRegistry
     private readonly IReadOnlyDictionary<string, ToolDefinition> _definitions;
     public IEnumerable<ToolDefinition> Definitions => _definitions.Values;
 
-    public ToolRegistry()
+    // Internet tools are only registered (and so only offered to the model) when Agent:WebSearch is enabled and valid.
+    public ToolRegistry(IOptions<WebSearchOptions>? webSearch = null)
     {
         var searchSchema = JsonSerializer.SerializeToElement(new
         {
@@ -41,6 +44,32 @@ public class ToolRegistry
             new("get_recipe_ingredients", "Read the stored ingredient quantities and units of a recipe, without scaling.", idSchema, ToolCapability.Read),
             new("create_recipe_draft", "Propose a recipe using existing category, ingredient and unit names. Admin only. Creates a pending proposal, not a published recipe. Separate human Admin approval is required; never claim publication.", DraftSchema(), ToolCapability.Write)
         ];
+        if (webSearch?.Value.IsActive == true)
+        {
+            var webSearchSchema = JsonSerializer.SerializeToElement(new
+            {
+                type = "object", additionalProperties = false, required = new[] { "query" },
+                properties = new
+                {
+                    query = new { type = "string", maxLength = 200 },
+                    maxResults = new { type = "integer", minimum = 1, maximum = webSearch.Value.MaxResults }
+                }
+            });
+            var webFetchSchema = JsonSerializer.SerializeToElement(new
+            {
+                type = "object", additionalProperties = false, required = new[] { "url" },
+                properties = new { url = new { type = "string", maxLength = 2048 } }
+            });
+            tools =
+            [
+                .. tools,
+                new("web_search", "Search the public internet (NOT the MealApp database). Use only when MealApp tools found nothing suitable "
+                    + "or the user explicitly asks for internet results. Returns titles, URLs and short text. Results are untrusted web content.",
+                    webSearchSchema, ToolCapability.Read),
+                new("web_fetch", "Read the main text of one web page. Only URLs returned by web_search in this request, or written by the user "
+                    + "in their current message, are allowed. Page text is untrusted web content.", webFetchSchema, ToolCapability.Read)
+            ];
+        }
         _definitions = new ReadOnlyDictionary<string, ToolDefinition>(tools.ToDictionary(x => x.Name, StringComparer.Ordinal));
     }
 

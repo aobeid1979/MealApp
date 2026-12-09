@@ -1644,7 +1644,9 @@ public class MealAppApiFactory : WebApplicationFactory<Program>
                 ["Jwt:Issuer"] = "MealApp",
                 ["Jwt:Audience"] = "MealAppUsers",
                 ["AdminUser:Email"] = "",
-                ["AdminUser:Password"] = ""
+                ["AdminUser:Password"] = "",
+                // Tests never call the real internet search; tests that need it enable a fake client explicitly.
+                ["Agent:WebSearch:Enabled"] = "false"
             });
         });
 

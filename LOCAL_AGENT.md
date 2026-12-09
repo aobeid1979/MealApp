@@ -34,6 +34,8 @@ Equivalent environment variables are `Agent__Enabled`, `Agent__Provider`, `Agent
 
 The configured base URL must be an HTTP/HTTPS loopback origin without credentials, query, fragment or a non-root path. It is never supplied by the user or model. Automatic redirects are disabled. This mission supports a local Ollama server on the backend's machine only. Inside a deployed container, localhost refers to that container; this configuration does not connect Render to your laptop.
 
+Internet search (`web_search` / `web_fetch`) is optional and off by default; see [WEB_SEARCH.md](WEB_SEARCH.md).
+
 MaxToolCalls must be 1-5, model timeout 1-300 seconds, and total request timeout 1-600 seconds. Invalid agent configuration returns a controlled 503 on chat rather than breaking existing application startup.
 
 ## Bounded execution and errors

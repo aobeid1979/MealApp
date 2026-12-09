@@ -79,6 +79,9 @@ builder.Services.AddScoped<AgentActionService>();
 builder.Services.Configure<AgentOptions>(builder.Configuration.GetSection("Agent"));
 builder.Services.AddHttpClient<IAgentModelClient, OllamaModelClient>(client => client.Timeout = Timeout.InfiniteTimeSpan)
     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+builder.Services.Configure<MealApp.Services.WebSearch.WebSearchOptions>(builder.Configuration.GetSection("Agent:WebSearch"));
+builder.Services.AddHttpClient<MealApp.Services.WebSearch.IWebSearchClient, MealApp.Services.WebSearch.OllamaWebSearchClient>(client => client.Timeout = Timeout.InfiniteTimeSpan)
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddScoped<AgentChatService>();
 builder.Services.AddScoped<AgentConversationService>();
 var emailProvider = builder.Configuration["EmailVerification:Provider"] ?? "Console";
