@@ -192,23 +192,6 @@ export default function Home() {
           <p className="mt-2 text-sm text-slate-600">Monday to Friday, 9:00-17:00</p>
         </div>
       </section>
-
-      <footer className="border-t border-slate-200 py-6 text-sm text-slate-600">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p>MealApp</p>
-          <div className="flex gap-4">
-            <Link href="/recipes" className="hover:text-emerald-700">
-              Recipes
-            </Link>
-            <Link href="/login" className="hover:text-emerald-700">
-              Login
-            </Link>
-            <Link href="/register" className="hover:text-emerald-700">
-              Register
-            </Link>
-          </div>
-        </div>
-      </footer>
     </div>
   );
 }

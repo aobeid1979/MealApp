@@ -37,7 +37,10 @@ export default function Header() {
 
   const mainLinks = isLoggedIn ? [...browseLinks, ...planningLinks] : browseLinks;
 
+  // The mobile menu is rendered next to the header, not inside it: the header's backdrop blur would
+  // otherwise become the frame for the menu's "fixed" position and squeeze it to the header's height.
   return (
+    <>
     <header className="sticky top-0 z-40 border-b border-neutral-200 bg-white/95 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <Link
@@ -89,6 +92,7 @@ export default function Header() {
           </svg>
         </button>
       </div>
+    </header>
 
       <MobileMenu
         id={menuId}
@@ -100,6 +104,6 @@ export default function Header() {
         userName={userName}
         onLogout={handleLogout}
       />
-    </header>
+    </>
   );
 }
