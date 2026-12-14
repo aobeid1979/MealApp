@@ -3,18 +3,15 @@
 import { useMemo } from "react";
 import type { Ingredient } from "@/lib/api/types";
 import { useAsyncList } from "@/lib/use-async-list";
-import { useFeedback } from "@/lib/use-feedback";
 import { ingredientApi, ingredientCategoryApi, ingredientNames, type IngredientInput } from "@/features/catalog/api";
 import CrudSection from "../components/CrudSection";
 import type { FieldConfig } from "../components/FormField";
 import ItemText from "../components/ItemText";
+import LookupWarning from "../components/LookupWarning";
 import ScreenHeading from "../components/ScreenHeading";
 
 export default function IngredientsScreen() {
-  const feedback = useFeedback();
-  const ingredientCategories = useAsyncList(ingredientCategoryApi.list, (error) =>
-    feedback.fail(error, "Ingredient categories could not be loaded.")
-  );
+  const ingredientCategories = useAsyncList(ingredientCategoryApi.list, "Ingredient categories could not be loaded.");
 
   const fields = useMemo<FieldConfig[][]>(
     () => [
@@ -40,8 +37,9 @@ export default function IngredientsScreen() {
       <ScreenHeading
         title="Ingredients"
         description="Ingredients that recipes and shopping lists can use."
-        feedback={feedback}
       />
+
+      <LookupWarning lookups={[{ label: "Ingredient categories", ...ingredientCategories }]} />
 
       <CrudSection<Ingredient, IngredientInput>
         idPrefix="ingredient"
@@ -64,7 +62,6 @@ export default function IngredientsScreen() {
         renderDetails={(ingredient) => (
           <ItemText title={ingredient.name} description={ingredient.description} tag={ingredient.ingredientCategoryName} />
         )}
-        feedback={feedback}
       />
     </section>
   );

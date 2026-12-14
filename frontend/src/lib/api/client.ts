@@ -5,21 +5,29 @@ export type ApiResponse<T> = {
   isSuccess: boolean;
   result: T;
   errorMessages: string[];
+  /** Only for invalid input: the messages for each field, keyed by JSON field name ("email"). */
+  validationErrors?: Record<string, string[]>;
   statusCode: number;
 };
+
+/** Messages for each form field, keyed by the field's JSON name. */
+export type FieldErrors = Record<string, string>;
 
 /** A failed API call. `status` is 0 when the server could not be reached. */
 export class ApiError extends Error {
   readonly status: number;
   readonly messages: string[];
   readonly result: unknown;
+  /** For invalid input: the first message for each field the server rejected. Empty otherwise. */
+  readonly fieldErrors: FieldErrors;
 
-  constructor(message: string, status: number, messages: string[] = [message], result: unknown = null) {
+  constructor(message: string, status: number, messages: string[] = [message], result: unknown = null, fieldErrors: FieldErrors = {}) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.messages = messages;
     this.result = result;
+    this.fieldErrors = fieldErrors;
   }
 }
 
@@ -152,7 +160,13 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
           ? "The server returned an invalid response. Please try again."
           : fallbackError;
 
-      throw new ApiError(message, response.status, messages.length > 0 ? messages : [message], data?.result ?? null);
+      throw new ApiError(
+        message,
+        response.status,
+        messages.length > 0 ? messages : [message],
+        data?.result ?? null,
+        readFieldErrors(data?.validationErrors)
+      );
     }
 
     return data.result as T;
@@ -160,6 +174,27 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     clearTimeout(timer);
     signal?.removeEventListener("abort", abortFromCaller);
   }
+}
+
+// Keeps the first usable message for each field; ignores anything that is not a list of strings.
+export function readFieldErrors(value: unknown): FieldErrors {
+  const fieldErrors: FieldErrors = {};
+
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return fieldErrors;
+  }
+
+  for (const [field, messages] of Object.entries(value as Record<string, unknown>)) {
+    const first = Array.isArray(messages)
+      ? messages.find((message): message is string => typeof message === "string" && message.length > 0)
+      : undefined;
+
+    if (first) {
+      fieldErrors[field] = first;
+    }
+  }
+
+  return fieldErrors;
 }
 
 /** The text to show for any caught error. */

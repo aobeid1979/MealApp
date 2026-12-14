@@ -5,6 +5,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useState } from "react";
 import { authApi } from "@/features/account/api";
 import Alert from "@/components/ui/Alert";
+import Button from "@/components/ui/Button";
+import FormError from "@/components/ui/FormError";
+import { useFormErrors } from "@/lib/use-form-errors";
+import { rules } from "@/lib/validation";
 import { LoadingState } from "@/components/ui/States";
 import { TextField } from "@/components/ui/Field";
 
@@ -12,7 +16,7 @@ import { TextField } from "@/components/ui/Field";
 
 export default function VerifyEmailPage() {
   return (
-    <Suspense fallback={<LoadingState label="Loading..." />}>
+    <Suspense fallback={<LoadingState label="Loading the verification form..." />}>
       <VerifyEmailForm />
     </Suspense>
   );
@@ -24,43 +28,42 @@ function VerifyEmailForm() {
   const justRegistered = searchParams.get("registered") === "1";
   const [email, setEmail] = useState(searchParams.get("email") ?? "");
   const [code, setCode] = useState("");
-  const [message, setMessage] = useState<string | null>(
-    justRegistered ? "Account created. We sent a 6-digit code to your email." : null
+  const errors = useFormErrors(["email", "code"] as const);
+  // A result the user needs to read: the account was created, a new code was sent, or the email is verified.
+  const [notice, setNotice] = useState<{ title: string; text: string } | null>(
+    justRegistered ? { title: "Account created", text: "We sent a 6-digit code to your email." } : null
   );
-  const [isError, setIsError] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
   const [isResending, setIsResending] = useState(false);
 
-  function showMessage(text: string, error: boolean) {
-    setMessage(text);
-    setIsError(error);
-  }
-
+  const emailRules = [rules.required("Enter the email address you registered with."), rules.email()];
 
   async function handleVerify(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmedEmail = email.trim();
     const trimmedCode = code.trim();
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      showMessage("Enter the email address you registered with.", true);
-      return;
-    }
+    const isValid = errors.check(
+      { email: trimmedEmail, code: trimmedCode },
+      {
+        email: emailRules,
+        code: [rules.required("Enter the 6-digit code from the email."), (value) => (/^\d{6}$/.test(value) ? null : "The code must be 6 digits.")]
+      }
+    );
 
-    if (!/^\d{6}$/.test(trimmedCode)) {
-      showMessage("The code must be 6 digits.", true);
+    if (!isValid) {
       return;
     }
 
     setIsVerifying(true);
-    setMessage(null);
+    setNotice(null);
 
     try {
       const resultMessage = (await authApi.verifyEmail(trimmedEmail, trimmedCode)).message;
-      showMessage(`${resultMessage} Taking you to the login page...`, false);
+      setNotice({ title: "Email verified", text: `${resultMessage} Taking you to the login page...` });
       setTimeout(() => router.push("/login"), 2000);
     } catch (error) {
-      showMessage(error instanceof Error ? error.message : "Verification failed.", true);
+      errors.fail(error, "Verification failed.");
     } finally {
       setIsVerifying(false);
     }
@@ -69,18 +72,17 @@ function VerifyEmailForm() {
   async function handleResend() {
     const trimmedEmail = email.trim();
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      showMessage("Enter the email address you registered with.", true);
+    if (!errors.check({ email: trimmedEmail, code: "" }, { email: emailRules })) {
       return;
     }
 
     setIsResending(true);
-    setMessage(null);
+    setNotice(null);
 
     try {
-      showMessage((await authApi.resendVerificationCode(trimmedEmail)).message, false);
+      setNotice({ title: "New code sent", text: (await authApi.resendVerificationCode(trimmedEmail)).message });
     } catch (error) {
-      showMessage(error instanceof Error ? error.message : "Could not send a new code.", true);
+      errors.fail(error, "Could not send a new code.");
     } finally {
       setIsResending(false);
     }
@@ -94,6 +96,12 @@ function VerifyEmailForm() {
         Enter the 6-digit code we sent to your email. The code is valid for a few minutes.
       </p>
 
+      {notice && (
+        <Alert tone="success" title={notice.title} className="mt-6">
+          {notice.text}
+        </Alert>
+      )}
+
       <form className="mt-6 space-y-4" noValidate onSubmit={handleVerify}>
         <TextField
           label="Email"
@@ -102,7 +110,11 @@ function VerifyEmailForm() {
           type="email"
           autoComplete="email"
           value={email}
-          onChange={(event) => setEmail(event.target.value)}
+          error={errors.fieldErrors.email}
+          onChange={(event) => {
+            setEmail(event.target.value);
+            errors.clearField("email");
+          }}
           required
         />
 
@@ -116,30 +128,32 @@ function VerifyEmailForm() {
           maxLength={6}
           placeholder="123456"
           value={code}
-          onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))}
+          error={errors.fieldErrors.code}
+          onChange={(event) => {
+            setCode(event.target.value.replace(/\D/g, ""));
+            errors.clearField("code");
+          }}
           required
           className="tracking-widest"
         />
 
-        <button type="submit" disabled={isVerifying || isResending} className="primary-button w-full">
-          {isVerifying ? "Verifying..." : "Verify email"}
-        </button>
+        <FormError message={errors.formError} />
+
+        <Button type="submit" isLoading={isVerifying} loadingText="Verifying..." disabled={isResending} className="w-full">
+          Verify email
+        </Button>
       </form>
 
-      <button
-        type="button"
+      <Button
+        variant="secondary"
         onClick={handleResend}
-        disabled={isVerifying || isResending}
-        className="secondary-button mt-3 w-full"
+        isLoading={isResending}
+        loadingText="Sending..."
+        disabled={isVerifying}
+        className="mt-3 w-full"
       >
-        {isResending ? "Sending..." : "Send a new code"}
-      </button>
-
-      {message && (
-        <Alert tone={isError ? "danger" : "success"} className="mt-4">
-          {message}
-        </Alert>
-      )}
+        Send a new code
+      </Button>
 
       <p className="mt-6 text-sm text-slate-600">
         Already verified?{" "}

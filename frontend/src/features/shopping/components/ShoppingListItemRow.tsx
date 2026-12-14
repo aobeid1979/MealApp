@@ -1,7 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import Button from "@/components/ui/Button";
+import { TextField } from "@/components/ui/Field";
 import type { ShoppingListItem, Unit } from "@/lib/api/types";
+import { useFormErrors } from "@/lib/use-form-errors";
+import { rules } from "@/lib/validation";
 import type { ShoppingListItemChanges } from "../api";
 import { formatItemAmount, getItemName } from "../format";
 import UnitSelect from "./UnitSelect";
@@ -11,28 +15,52 @@ type ShoppingListItemRowProps = {
   units: Unit[];
   onToggle: (itemId: number) => void;
   onUpdate: (itemId: number, changes: ShoppingListItemChanges) => Promise<boolean>;
-  onDelete: (itemId: number) => void;
+  onDelete: (itemId: number) => Promise<unknown>;
 };
 
 export default function ShoppingListItemRow({ item, units, onToggle, onUpdate, onDelete }: ShoppingListItemRowProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [quantity, setQuantity] = useState("");
   const [unitId, setUnitId] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const errors = useFormErrors(["quantity"] as const);
 
   function startEditing() {
+    errors.reset();
     setQuantity(item.quantity?.toString() ?? "");
     setUnitId(item.unitId?.toString() ?? "");
     setIsEditing(true);
   }
 
   async function save() {
-    const saved = await onUpdate(item.id, {
-      quantity: quantity ? Number(quantity) : null,
-      unitId: unitId ? Number(unitId) : null
-    });
+    if (!errors.check({ quantity }, { quantity: [rules.number(0.01, "Use a quantity above 0, or leave it empty.")] })) {
+      return;
+    }
 
-    if (saved) {
-      setIsEditing(false);
+    setIsSaving(true);
+
+    try {
+      const saved = await onUpdate(item.id, {
+        quantity: quantity ? Number(quantity) : null,
+        unitId: unitId ? Number(unitId) : null
+      });
+
+      if (saved) {
+        setIsEditing(false);
+      }
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  async function remove() {
+    setIsDeleting(true);
+
+    try {
+      await onDelete(item.id);
+    } finally {
+      setIsDeleting(false);
     }
   }
 
@@ -53,33 +81,39 @@ export default function ShoppingListItemRow({ item, units, onToggle, onUpdate, o
 
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-slate-600">{formatItemAmount(item)}</span>
-          <button type="button" onClick={startEditing} className="secondary-button px-3 py-1 text-xs">
+          <Button variant="secondary" size="sm" onClick={startEditing}>
             Edit
-          </button>
-          <button type="button" onClick={() => onDelete(item.id)} className="danger-button px-3 py-1 text-xs">
+          </Button>
+          <Button variant="danger" size="sm" onClick={remove} isLoading={isDeleting} loadingText="Deleting...">
             Delete
-          </button>
+          </Button>
         </div>
       </div>
 
       {isEditing && (
-        <div className="grid gap-3 rounded-md bg-slate-50 p-3 sm:grid-cols-[1fr_1fr_auto_auto]">
-          <input
+        <div className="grid gap-3 rounded-md bg-slate-50 p-3 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-start">
+          <TextField
+            label="Quantity"
             type="number"
             min="0.01"
             step="0.01"
             value={quantity}
-            onChange={(event) => setQuantity(event.target.value)}
-            className="form-input mt-0"
-            aria-label="Quantity"
+            error={errors.fieldErrors.quantity}
+            onChange={(event) => {
+              setQuantity(event.target.value);
+              errors.clearField("quantity");
+            }}
           />
-          <UnitSelect units={units} value={unitId} onChange={setUnitId} ariaLabel="Unit" className="form-input mt-0" />
-          <button type="button" onClick={save} className="primary-button px-3">
+          <label className="form-label">
+            Unit
+            <UnitSelect units={units} value={unitId} onChange={setUnitId} />
+          </label>
+          <Button onClick={save} isLoading={isSaving} loadingText="Saving..." className="sm:mt-7">
             Save
-          </button>
-          <button type="button" onClick={() => setIsEditing(false)} className="secondary-button px-3">
+          </Button>
+          <Button variant="secondary" onClick={() => setIsEditing(false)} disabled={isSaving} className="sm:mt-7">
             Cancel
-          </button>
+          </Button>
         </div>
       )}
     </li>

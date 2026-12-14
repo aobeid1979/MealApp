@@ -1,12 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { clearAuthSession, getValidToken, setRedirectPath } from "@/lib/auth";
 import { AgentApiError, isAction, isActionList, PendingAction, readAgentResponse } from "@/lib/agent-response";
 import Alert from "@/components/ui/Alert";
-import { EmptyState, LoadingState } from "@/components/ui/States";
+import Button, { ButtonLink } from "@/components/ui/Button";
+import PageHeader from "@/components/ui/PageHeader";
+import { DataState } from "@/components/ui/States";
+import { useFeedback } from "@/lib/use-feedback";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -21,14 +23,16 @@ function PendingActions() {
   const [loading, setLoading] = useState(true);
   const [busyIds, setBusyIds] = useState<string[]>([]);
   const locks = useRef(new Set<string>());
-  const [error, setError] = useState<string | null>(null);
+  // A failed load replaces the list; a failed approve/reject is shown as a toast.
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [result, setResult] = useState<PendingAction | null>(null);
+  const feedback = useFeedback();
 
-  const handleError = useCallback((caught: unknown) => {
+  const describeError = useCallback((caught: unknown) => {
     if (caught instanceof AgentApiError && caught.status === 401) {
       clearAuthSession(); setRedirectPath("/admin/agent-actions"); router.replace("/login");
     }
-    setError(caught instanceof AgentApiError ? caught.message : "Unable to connect to the server. Please try again.");
+    return caught instanceof AgentApiError ? caught.message : "Unable to connect to the server. Please try again.";
   }, [router]);
 
   const tokenForRequest = useCallback(() => {
@@ -40,14 +44,15 @@ function PendingActions() {
 
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
+    setLoadError(null);
     try {
       const token = tokenForRequest();
       const response = await fetch(`${API_URL}/api/agent-actions/pending`, { headers: { Authorization: `Bearer ${token}` }, signal });
       const pending = await readAgentResponse(response, isActionList);
       if (!signal?.aborted) setActions(pending);
-    } catch (caught) { if (!signal?.aborted) handleError(caught); }
+    } catch (caught) { if (!signal?.aborted) setLoadError(describeError(caught)); }
     finally { if (!signal?.aborted) setLoading(false); }
-  }, [handleError, tokenForRequest]);
+  }, [describeError, tokenForRequest]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -60,7 +65,7 @@ function PendingActions() {
   async function decide(id: string, decision: "approve" | "reject") {
     if (locks.current.has(id)) return;
     locks.current.add(id);
-    setBusyIds(Array.from(locks.current)); setError(null); setResult(null);
+    setBusyIds(Array.from(locks.current)); setResult(null);
     try {
       const token = tokenForRequest();
       const response = await fetch(`${API_URL}/api/agent-actions/${encodeURIComponent(id)}/${decision}`, {
@@ -74,23 +79,37 @@ function PendingActions() {
       setActions(previous => previous.filter(action => action.actionId !== id));
       await load();
     } catch (caught) {
-      handleError(caught);
+      feedback.fail(new Error(describeError(caught)), "The proposal could not be processed.");
       // A conflict or failed execution can already have transitioned the action.
       if (caught instanceof AgentApiError && caught.status !== 401 && caught.status !== 403) await load();
     } finally { locks.current.delete(id); setBusyIds(Array.from(locks.current)); }
   }
 
   return <section className="page-section">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="page-title">Pending agent proposals</h1>
-      <div className="flex gap-2"><Link href="/assistant" className="secondary-button">Assistant</Link><button className="secondary-button" disabled={loading || busyIds.length > 0} onClick={() => { setError(null); void load(); }}>Refresh</button></div>
-    </div>
-    {error && <Alert tone="danger">{error}</Alert>}
-    {result && <Alert tone={result.status === "Executed" ? "success" : "info"}>
-      {result.status === "Executed" ? <><p>Approved and published. Created Recipe ID: {result.recipeId}</p>{result.recipeId && <Link href={`/recipes/${result.recipeId}`} className="secondary-button mt-3">View recipe</Link>}</> : <p>Proposal rejected. No recipe was published.</p>}
+    <PageHeader
+      eyebrow="Admin"
+      title="Pending agent proposals"
+      description="Recipes the assistant proposed. Approve to publish them, or reject them."
+      actions={<div className="flex gap-2">
+        <ButtonLink href="/assistant" variant="secondary">Assistant</ButtonLink>
+        <Button variant="secondary" disabled={busyIds.length > 0} isLoading={loading} loadingText="Refreshing..." onClick={() => void load()}>Refresh</Button>
+      </div>}
+    />
+    {result && <Alert tone={result.status === "Executed" ? "success" : "info"} title={result.status === "Executed" ? "Approved and published" : "Proposal rejected"} onDismiss={() => setResult(null)}>
+      {result.status === "Executed" ? <>{result.recipeId && <><p>The new recipe has ID {result.recipeId}.</p><ButtonLink href={`/recipes/${result.recipeId}`} variant="secondary" size="sm" className="mt-3">View recipe</ButtonLink></>}</> : <p>No recipe was published.</p>}
     </Alert>}
-    {loading && <LoadingState label="Loading proposals..." variant="inline" />}
-    {!loading && !error && actions.length === 0 && <EmptyState variant="inline" title="No pending proposals." description="Recipes the assistant proposes will wait here for your review." />}
+    <DataState
+      variant="inline"
+      isLoading={loading && actions.length === 0}
+      error={loadError}
+      onRetry={() => void load()}
+      isEmpty={actions.length === 0}
+      loadingLabel="Loading proposals..."
+      errorTitle="Proposals could not be loaded"
+      emptyTitle="No pending proposals"
+      emptyDescription="Recipes the assistant proposes will wait here for your review."
+    >
+    <div className="space-y-5">
     {actions.map(action => <article key={action.actionId} className="app-card space-y-5 p-5">
       <div><p className="text-sm text-slate-600 break-words">{action.actionType} · {action.actionId.slice(0, 8)} · {action.status}</p><h2 className="mt-2 text-xl font-bold break-words">{action.payload.name}</h2><p className="mt-1 text-sm text-slate-600">{new Date(action.createdAt).toLocaleString()}</p></div>
       {action.payload.description && <p className="whitespace-pre-wrap break-words">{action.payload.description}</p>}
@@ -103,7 +122,12 @@ function PendingActions() {
         <div><h3 className="font-semibold">Tools</h3><ul className="mt-2 space-y-2 text-sm">{action.payload.tools?.map((tool, i) => <li key={i} className="break-words">{tool}</li>)}</ul>{!action.payload.tools?.length && <p className="mt-2 text-sm text-slate-600">No tools specified.</p>}</div>
       </div>
       <div><h3 className="font-semibold">Steps</h3><ol className="mt-2 space-y-2 text-sm">{[...action.payload.steps].sort((a, b) => a.stepNumber - b.stepNumber).map((step, i) => <li key={i} className="whitespace-pre-wrap break-words">{step.stepNumber}. {step.instruction}</li>)}</ol></div>
-      <div className="flex flex-wrap gap-3"><button className="primary-button" disabled={busyIds.includes(action.actionId) || loading} onClick={() => void decide(action.actionId, "approve")}>{busyIds.includes(action.actionId) ? "Processing..." : "Approve"}</button><button className="danger-button" disabled={busyIds.includes(action.actionId) || loading} onClick={() => void decide(action.actionId, "reject")}>Reject</button></div>
+      <div className="flex flex-wrap gap-3">
+        <Button isLoading={busyIds.includes(action.actionId)} loadingText="Processing..." disabled={loading} onClick={() => void decide(action.actionId, "approve")}>Approve</Button>
+        <Button variant="danger" disabled={busyIds.includes(action.actionId) || loading} onClick={() => void decide(action.actionId, "reject")}>Reject</Button>
+      </div>
     </article>)}
+    </div>
+    </DataState>
   </section>;
 }

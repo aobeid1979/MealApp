@@ -2,8 +2,11 @@
 
 import { FormEvent, useState } from "react";
 import type { Ingredient, Unit } from "@/lib/api/types";
-import UnitSelect from "./UnitSelect";
+import Button from "@/components/ui/Button";
 import { TextField } from "@/components/ui/Field";
+import { useFormErrors } from "@/lib/use-form-errors";
+import { rules } from "@/lib/validation";
+import UnitSelect from "./UnitSelect";
 
 type AddItemFormProps = {
   shoppingListId: number;
@@ -19,10 +22,24 @@ export default function AddItemForm({ shoppingListId, ingredients, units, onAdd 
   const [quantity, setQuantity] = useState("");
   const [unitId, setUnitId] = useState("");
   const [isAdding, setIsAdding] = useState(false);
+  const errors = useFormErrors(["name", "quantity"] as const);
   const suggestionsId = `shopping-list-ingredients-${shoppingListId}`;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    const isValid = errors.check(
+      { name, quantity },
+      {
+        name: [rules.required("Enter an item, for example milk.")],
+        quantity: [rules.number(0.01, "Use a quantity above 0, or leave it empty.")]
+      }
+    );
+
+    if (!isValid) {
+      return;
+    }
+
     setIsAdding(true);
 
     try {
@@ -37,17 +54,20 @@ export default function AddItemForm({ shoppingListId, ingredients, units, onAdd 
   }
 
   return (
-    <form className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4" onSubmit={handleSubmit}>
+    <form className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4" onSubmit={handleSubmit} noValidate>
       <h3 className="text-sm font-semibold text-slate-900">Add item</h3>
-      <div className="mt-3 grid gap-3 md:grid-cols-[1.5fr_1fr_1fr_auto] md:items-end">
-        <label className="form-label">
-          Item
-          <input
+      <div className="mt-3 grid gap-3 md:grid-cols-[1.5fr_1fr_1fr_auto] md:items-start">
+        <div>
+          <TextField
+            label="Item"
             type="text"
             list={suggestionsId}
             value={name}
-            onChange={(event) => setName(event.target.value)}
-            className="form-input"
+            error={errors.fieldErrors.name}
+            onChange={(event) => {
+              setName(event.target.value);
+              errors.clearField("name");
+            }}
             placeholder="Search ingredient or type custom item"
           />
           <datalist id={suggestionsId}>
@@ -55,22 +75,26 @@ export default function AddItemForm({ shoppingListId, ingredients, units, onAdd 
               <option key={ingredient.id} value={ingredient.name} />
             ))}
           </datalist>
-        </label>
+        </div>
         <TextField
           label="Quantity"
           type="number"
           min="0.01"
           step="0.01"
           value={quantity}
-          onChange={(event) => setQuantity(event.target.value)}
+          error={errors.fieldErrors.quantity}
+          onChange={(event) => {
+            setQuantity(event.target.value);
+            errors.clearField("quantity");
+          }}
         />
         <label className="form-label">
           Unit
           <UnitSelect units={units} value={unitId} onChange={setUnitId} />
         </label>
-        <button type="submit" disabled={isAdding || !name.trim()} className="primary-button">
-          {isAdding ? "Adding..." : "Add"}
-        </button>
+        <Button type="submit" isLoading={isAdding} loadingText="Adding..." className="md:mt-7">
+          Add
+        </Button>
       </div>
     </form>
   );

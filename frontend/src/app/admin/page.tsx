@@ -4,13 +4,15 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import PageHeader from "@/components/ui/PageHeader";
 import { Skeleton } from "@/components/ui/States";
+import { ErrorIcon } from "@/components/ui/icons";
 import { apiRequest } from "@/lib/api/client";
 import { categoryApi, ingredientApi, ingredientCategoryApi, unitApi } from "@/features/catalog/api";
 import AdminIconGlyph from "@/features/admin/components/AdminIcons";
 import { adminSections } from "@/features/admin/sections";
 import { recipeApi } from "@/features/recipes/api";
 
-type Counts = Partial<Record<string, string>>;
+// A count, or null when it could not be loaded.
+type Counts = Partial<Record<string, string | null>>;
 
 // Each count is loaded on its own, so one failing list does not hide the others.
 const countLoaders: Record<string, () => Promise<string>> = {
@@ -42,7 +44,7 @@ export default function AdminOverviewPage() {
     for (const [href, load] of Object.entries(countLoaders)) {
       load()
         .then((count) => isCurrent && setCounts((current) => ({ ...current, [href]: count })))
-        .catch(() => isCurrent && setCounts((current) => ({ ...current, [href]: "–" })));
+        .catch(() => isCurrent && setCounts((current) => ({ ...current, [href]: null })));
     }
 
     return () => {
@@ -72,6 +74,11 @@ export default function AdminOverviewPage() {
             <div className="mt-auto border-t border-neutral-100 pt-4">
               {counts[section.href] === undefined ? (
                 <Skeleton className="h-7 w-16" />
+              ) : counts[section.href] === null ? (
+                <p className="flex items-center gap-2 text-sm text-danger-700">
+                  <ErrorIcon className="h-4 w-4" />
+                  The count could not be loaded.
+                </p>
               ) : (
                 <p>
                   <span className="text-2xl font-bold text-neutral-950">{counts[section.href]}</span>{" "}

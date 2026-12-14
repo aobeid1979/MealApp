@@ -1,7 +1,7 @@
 "use client";
 
-import Notice from "@/components/ui/Notice";
-import { NoShoppingLists, ShoppingListsLoading } from "./components/EmptyStates";
+import { ButtonLink } from "@/components/ui/Button";
+import { DataState } from "@/components/ui/States";
 import ShoppingListCard from "./components/ShoppingListCard";
 import { useShoppingLists } from "./useShoppingLists";
 import PageHeader from "@/components/ui/PageHeader";
@@ -25,21 +25,23 @@ export default function ShoppingListsScreen() {
         }
       />
 
-      <Notice message={state.feedback.message} tone="success" />
-      <Notice message={state.feedback.errorMessage} tone="error" />
-      <Notice message={state.loadError} tone="error" />
-
-      {state.isLoading ? (
-        <ShoppingListsLoading />
-      ) : state.loadError ? null : state.lists.length === 0 ? (
-        <NoShoppingLists />
-      ) : (
+      <DataState
+        isLoading={state.isLoading}
+        error={state.loadError}
+        onRetry={() => void state.reload()}
+        isEmpty={state.lists.length === 0}
+        loadingLabel="Loading shopping lists..."
+        errorTitle="Your shopping lists could not be loaded"
+        emptyTitle="No shopping lists yet"
+        emptyDescription="Plan some meals, then choose Generate Shopping List on the meal plan."
+        emptyAction={<ButtonLink href="/meal-plan">Go to Meal Plan</ButtonLink>}
+      >
         <div className="space-y-5">
           {state.lists.map((list) => (
             <ShoppingListCard key={list.id} list={list} state={state} />
           ))}
         </div>
-      )}
+      </DataState>
     </section>
   );
 }

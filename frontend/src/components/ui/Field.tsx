@@ -1,4 +1,4 @@
-import { ReactNode, useId, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { ReactNode, useId, type Ref, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 
 type FieldShellProps = {
   id: string;
@@ -41,7 +41,14 @@ function controlProps(id: string, field: FieldProps, className?: string) {
 }
 
 /** A text, email, password, number or date input with its label, hint and error. */
-export function TextField({ label, hint, error, id, className, ...props }: FieldProps & InputHTMLAttributes<HTMLInputElement>) {
+export function TextField({
+  label,
+  hint,
+  error,
+  id,
+  className,
+  ...props
+}: FieldProps & InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement> }) {
   const generatedId = useId();
   const fieldId = id ?? generatedId;
 

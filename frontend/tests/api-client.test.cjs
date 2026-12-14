@@ -83,3 +83,28 @@ test("sends FormData without a JSON content type", async (t) => {
   form.append("title", "Help");
   assert.equal(await apiRequest("/api/support", { method: "POST", body: form }), null);
 });
+
+test("reads the messages for each field from a validation error", async (t) => {
+  t.mock.method(globalThis, "fetch", reply(400, {
+    isSuccess: false,
+    errorMessages: ["First name is required.", "The Email field is not a valid e-mail address."],
+    validationErrors: { firstName: ["First name is required."], email: ["The Email field is not a valid e-mail address.", "Second."], bad: "not a list" },
+    statusCode: 400
+  }));
+  await assert.rejects(apiRequest("/api/auth/register", { method: "POST", body: {} }), (error) => {
+    assert.ok(error instanceof ApiError);
+    assert.deepEqual({ ...error.fieldErrors }, {
+      firstName: "First name is required.",
+      email: "The Email field is not a valid e-mail address."
+    });
+    return true;
+  });
+});
+
+test("has no field messages when the server sends none", async (t) => {
+  t.mock.method(globalThis, "fetch", reply(409, { isSuccess: false, errorMessages: ["In use."], statusCode: 409 }));
+  await assert.rejects(apiRequest("/api/unit/1", { method: "DELETE" }), (error) => {
+    assert.deepEqual({ ...error.fieldErrors }, {});
+    return true;
+  });
+});

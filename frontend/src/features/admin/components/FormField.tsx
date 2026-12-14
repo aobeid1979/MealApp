@@ -1,4 +1,5 @@
 import { SelectField, TextareaField, TextField } from "@/components/ui/Field";
+import { rules, type Rule } from "@/lib/validation";
 
 export type FieldOption = { value: string; label: string };
 
@@ -19,15 +20,32 @@ type FormFieldProps = {
   id: string;
   field: FieldConfig;
   value: string;
+  error?: string;
   onChange: (value: string) => void;
 };
 
+/** The checks for one admin field, made from its settings (required, number, min). */
+export function fieldRules(field: FieldConfig): Rule[] {
+  const list: Rule[] = [];
+
+  if (field.required) {
+    list.push(rules.required(field.type === "select" ? `Choose ${field.label.toLowerCase()}.` : `${field.label} is required.`));
+  }
+
+  if (field.type === "number") {
+    list.push(rules.number(Number(field.min ?? "0")));
+  }
+
+  return list;
+}
+
 /** One admin form field, drawn with the shared design-system fields. */
-export default function FormField({ id, field, value, onChange }: FormFieldProps) {
+export default function FormField({ id, field, value, error, onChange }: FormFieldProps) {
   const common = {
     id,
     label: field.label,
     value,
+    error,
     required: field.required
   };
 

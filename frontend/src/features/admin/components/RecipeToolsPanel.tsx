@@ -1,25 +1,28 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import ListState from "@/components/ui/ListState";
+import Button from "@/components/ui/Button";
+import FormError from "@/components/ui/FormError";
+import { DataState } from "@/components/ui/States";
 import type { Recipe, RecipeTool } from "@/lib/api/types";
 import { useAsyncList } from "@/lib/use-async-list";
-import type { useFeedback } from "@/lib/use-feedback";
+import { useFeedback } from "@/lib/use-feedback";
+import { useFormErrors } from "@/lib/use-form-errors";
+import { rules } from "@/lib/validation";
 import { recipeToolApi } from "@/features/recipes/api";
 import { TextField } from "@/components/ui/Field";
 
 type RecipeToolsPanelProps = {
   recipe: Recipe | null;
-  feedback: ReturnType<typeof useFeedback>;
 };
 
-export default function RecipeToolsPanel({ recipe, feedback }: RecipeToolsPanelProps) {
+export default function RecipeToolsPanel({ recipe }: RecipeToolsPanelProps) {
   return (
     <section className="app-card p-6">
       <h2 className="text-xl font-semibold tracking-normal">{recipe ? `Tools for ${recipe.title}` : "Recipe Tools"}</h2>
 
       {recipe ? (
-        <RecipeToolsEditor key={recipe.id} recipe={recipe} feedback={feedback} />
+        <RecipeToolsEditor key={recipe.id} recipe={recipe} />
       ) : (
         <p className="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
           Choose Manage Tools on a recipe.
@@ -29,50 +32,56 @@ export default function RecipeToolsPanel({ recipe, feedback }: RecipeToolsPanelP
   );
 }
 
-function RecipeToolsEditor({ recipe, feedback }: { recipe: Recipe; feedback: RecipeToolsPanelProps["feedback"] }) {
+function RecipeToolsEditor({ recipe }: { recipe: Recipe }) {
   const [editingToolId, setEditingToolId] = useState<number | null>(null);
   const [toolName, setToolName] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const feedback = useFeedback();
+  const errors = useFormErrors(["name"] as const);
   const list = useAsyncList(
     () => recipeToolApi.list(recipe.id),
-    (error) => feedback.fail(error, "Recipe tools could not be loaded.")
+    "Recipe tools could not be loaded."
   );
 
   function resetForm() {
     setEditingToolId(null);
     setToolName("");
+    errors.reset();
   }
 
   function startEditing(tool: RecipeTool) {
-    feedback.clear();
+    errors.reset();
     setEditingToolId(tool.id);
     setToolName(tool.name);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    feedback.clear();
+
+    if (!errors.check({ name: toolName }, { name: [rules.required("Tool name is required.")] })) {
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
       const isEditing = editingToolId !== null;
       await recipeToolApi.save(recipe.id, editingToolId, toolName);
-      feedback.succeed(isEditing ? "Recipe tool updated successfully." : "Recipe tool added successfully.");
+      feedback.succeed(isEditing ? "Recipe tool updated." : "Recipe tool added.");
       resetForm();
       await list.reload();
     } catch (error) {
-      feedback.fail(error, "Recipe tool could not be saved.");
+      errors.fail(error, "Recipe tool could not be saved.");
     } finally {
       setIsSubmitting(false);
     }
   }
 
   async function handleDelete(toolId: number) {
-    feedback.clear();
 
     try {
       await recipeToolApi.remove(recipe.id, toolId);
-      feedback.succeed("Recipe tool deleted successfully.");
+      feedback.succeed("Recipe tool deleted.");
 
       if (editingToolId === toolId) {
         resetForm();
@@ -86,21 +95,33 @@ function RecipeToolsEditor({ recipe, feedback }: { recipe: Recipe; feedback: Rec
 
   return (
     <>
-      <form className="mt-5 grid gap-4 sm:grid-cols-[1fr_auto]" onSubmit={handleSubmit}>
-        <TextField label="Tool name" id="tool-name" type="text" value={toolName} onChange={(event) => setToolName(event.target.value)} required />
+      <form className="mt-5 grid gap-4 sm:grid-cols-[1fr_auto]" onSubmit={handleSubmit} noValidate>
+        <TextField label="Tool name" id="tool-name" type="text" value={toolName} error={errors.fieldErrors.name} onChange={(event) => { setToolName(event.target.value); errors.clearField("name"); }} required />
 
-        <div className="flex flex-wrap items-end gap-2">
-          <button type="submit" disabled={isSubmitting} className="primary-button">
-            {isSubmitting ? "Saving..." : editingToolId !== null ? "Update Tool" : "Add Tool"}
-          </button>
+        <div className="flex flex-wrap items-start gap-2 sm:pt-7">
+          <Button type="submit" isLoading={isSubmitting} loadingText="Saving...">
+            {editingToolId !== null ? "Update Tool" : "Add Tool"}
+          </Button>
           {editingToolId !== null && (
-            <button type="button" onClick={resetForm} className="secondary-button">Cancel</button>
+            <Button variant="secondary" onClick={resetForm}>Cancel</Button>
           )}
         </div>
       </form>
+      <FormError message={errors.formError} className="mt-4" />
 
-      <ListState isLoading={list.isLoading} isEmpty={list.items.length === 0} loadingText="Loading recipe tools..." emptyText="No tools added to this recipe.">
-        <div className="mt-5 space-y-3">
+      <div className="mt-5">
+        <DataState
+          variant="inline"
+          isLoading={list.isLoading}
+          error={list.error}
+          onRetry={() => void list.reload()}
+          isEmpty={list.items.length === 0}
+          loadingLabel="Loading recipe tools..."
+          errorTitle="Recipe tools could not be loaded"
+          emptyTitle="No tools yet"
+          emptyDescription="Add the tools this recipe needs, for example a pot or an oven tray."
+        >
+        <div className="space-y-3">
           {list.items.map((tool) => (
             <article key={tool.id} className="rounded-lg border border-slate-200 bg-slate-50 p-4">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -114,7 +135,8 @@ function RecipeToolsEditor({ recipe, feedback }: { recipe: Recipe; feedback: Rec
             </article>
           ))}
         </div>
-      </ListState>
+      </DataState>
+      </div>
     </>
   );
 }

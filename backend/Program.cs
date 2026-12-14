@@ -48,19 +48,21 @@ builder.Services.AddControllers()
     {
         options.InvalidModelStateResponseFactory = context =>
         {
-            var errors = context.ModelState
-                .Where(modelState => modelState.Value?.Errors.Count > 0)
-                .SelectMany(modelState => modelState.Value!.Errors)
-                .Select(error => string.IsNullOrWhiteSpace(error.ErrorMessage)
-                    ? "Invalid request."
-                    : error.ErrorMessage)
+            var invalidEntries = context.ModelState
+                .Where(entry => entry.Value?.Errors.Count > 0)
+                .Select(entry => (
+                    Field: ValidationFieldName.FromModelStateKey(entry.Key),
+                    Messages: entry.Value!.Errors
+                        .Select(error => string.IsNullOrWhiteSpace(error.ErrorMessage) ? "Invalid request." : error.ErrorMessage)
+                        .ToList()))
                 .ToList();
 
             var response = new ApiResponse
             {
                 IsSuccess = false,
                 StatusCode = StatusCodes.Status400BadRequest,
-                ErrorMessages = errors
+                ErrorMessages = invalidEntries.SelectMany(entry => entry.Messages).Distinct().ToList(),
+                ValidationErrors = ValidationFieldName.Group(invalidEntries)
             };
 
             return new BadRequestObjectResult(response);

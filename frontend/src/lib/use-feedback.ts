@@ -1,27 +1,23 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { getErrorMessage } from "@/lib/api/client";
+import { useToast } from "@/components/ui/ToastProvider";
 
-/** The success and error message shown at the top of a screen. */
+/**
+ * The result of an action such as "Save", "Delete" or "Add to list", shown as a toast:
+ * a short green confirmation, or a red message that stays a little longer.
+ * Load errors use DataState; form errors use useFormErrors.
+ */
 export function useFeedback() {
-  const [message, setMessage] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const toast = useToast();
 
-  const clear = useCallback(() => {
-    setMessage(null);
-    setErrorMessage(null);
-  }, []);
+  const succeed = useCallback((text: string) => toast.success(text), [toast]);
 
-  const succeed = useCallback((text: string) => {
-    setErrorMessage(null);
-    setMessage(text);
-  }, []);
+  const fail = useCallback(
+    (error: unknown, fallback: string) => toast.error(getErrorMessage(error, fallback)),
+    [toast]
+  );
 
-  const fail = useCallback((error: unknown, fallback: string) => {
-    setMessage(null);
-    setErrorMessage(getErrorMessage(error, fallback));
-  }, []);
-
-  return { message, errorMessage, clear, succeed, fail };
+  return useMemo(() => ({ succeed, fail }), [succeed, fail]);
 }

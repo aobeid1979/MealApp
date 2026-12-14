@@ -1,7 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { FormEvent, useState } from "react";
+import Button from "@/components/ui/Button";
 import { useConfirm } from "@/components/ui/ConfirmProvider";
+import { TextField } from "@/components/ui/Field";
+import { useFormErrors } from "@/lib/use-form-errors";
+import { rules } from "@/lib/validation";
 import type { ShoppingList } from "@/lib/api/types";
 import type { ShoppingListsState } from "../useShoppingLists";
 import { formatDate, visibleItems } from "../format";
@@ -21,26 +25,43 @@ export default function ShoppingListCard({ list, state }: ShoppingListCardProps)
   const [newName, setNewName] = useState(list.name);
   const [isGroupedOpen, setIsGroupedOpen] = useState(false);
   const [isClearing, setIsClearing] = useState(false);
+  const [isSavingName, setIsSavingName] = useState(false);
+  const nameErrors = useFormErrors(["name"] as const);
   const shownItems = visibleItems(list.items, state.hideCompleted);
   const allCompleted = list.items.length > 0 && list.items.every((item) => item.isChecked);
   // Changes whenever an item changes, so the grouped view reloads itself.
   const itemsVersion = list.items.map((item) => `${item.id}:${item.isChecked}:${item.quantity}:${item.unitId}`).join(",");
 
   function startRenaming() {
-    state.feedback.clear();
+    nameErrors.reset();
     setNewName(list.name);
     setIsRenaming(true);
   }
 
-  async function rename() {
-    if (await state.renameList(list.id, newName)) {
-      setIsRenaming(false);
+  async function rename(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const isValid = nameErrors.check(
+      { name: newName },
+      { name: [rules.required("Give the list a name."), rules.maxLength(100, "Use at most 100 characters.")] }
+    );
+
+    if (!isValid) {
+      return;
+    }
+
+    setIsSavingName(true);
+
+    try {
+      if (await state.renameList(list.id, newName.trim())) {
+        setIsRenaming(false);
+      }
+    } finally {
+      setIsSavingName(false);
     }
   }
 
   async function clearItems() {
-    state.feedback.clear();
-
     const confirmed = await confirm({
       title: "Clear this shopping list?",
       message: `All items in "${list.name}" will be removed.`,
@@ -62,8 +83,6 @@ export default function ShoppingListCard({ list, state }: ShoppingListCardProps)
   }
 
   async function deleteList() {
-    state.feedback.clear();
-
     const confirmed = await confirm({
       title: "Delete this shopping list?",
       message: `"${list.name}" and all its items will be deleted. This cannot be undone.`,
@@ -95,29 +114,33 @@ export default function ShoppingListCard({ list, state }: ShoppingListCardProps)
           <button type="button" onClick={() => state.setAllChecked(list.id, true)} className="secondary-button px-3 py-1 text-xs">Check All</button>
           <button type="button" onClick={() => state.setAllChecked(list.id, false)} className="secondary-button px-3 py-1 text-xs">Uncheck All</button>
           <button type="button" onClick={() => state.clearChecked(list.id)} className="secondary-button px-3 py-1 text-xs">Clear Checked</button>
-          <button
-            type="button"
+          <Button
+            variant="danger"
+            size="sm"
             onClick={clearItems}
-            disabled={isClearing || list.items.length === 0}
-            className="danger-button px-3 py-1 text-xs"
+            disabled={list.items.length === 0}
+            isLoading={isClearing}
+            loadingText="Clearing..."
           >
-            {isClearing ? "Clearing..." : "Clear Shopping List"}
-          </button>
+            Clear Shopping List
+          </Button>
           <button type="button" onClick={deleteList} className="danger-button px-3 py-1 text-xs">Delete List</button>
         </div>
 
         {isRenaming && (
-          <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto_auto]">
-            <input
-              type="text"
+          <form className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto_auto] sm:items-start" onSubmit={rename} noValidate>
+            <TextField
+              label="New name"
               value={newName}
-              onChange={(event) => setNewName(event.target.value)}
-              className="form-input mt-0"
-              aria-label="Shopping list name"
+              error={nameErrors.fieldErrors.name}
+              onChange={(event) => {
+                setNewName(event.target.value);
+                nameErrors.clearField("name");
+              }}
             />
-            <button type="button" onClick={rename} className="primary-button px-3">Save</button>
-            <button type="button" onClick={() => setIsRenaming(false)} className="secondary-button px-3">Cancel</button>
-          </div>
+            <Button type="submit" isLoading={isSavingName} loadingText="Saving..." className="sm:mt-7">Save</Button>
+            <Button variant="secondary" onClick={() => setIsRenaming(false)} disabled={isSavingName} className="sm:mt-7">Cancel</Button>
+          </form>
         )}
       </div>
 
@@ -133,7 +156,6 @@ export default function ShoppingListCard({ list, state }: ShoppingListCardProps)
           key={itemsVersion}
           shoppingListId={list.id}
           hideCompleted={state.hideCompleted}
-          onError={(error) => state.feedback.fail(error, "Grouped shopping list could not be loaded.")}
         />
       )}
 

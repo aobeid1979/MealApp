@@ -1,24 +1,24 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { Account, accountRequest } from "@/features/account/api";
-import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
-import { getErrorMessage } from "@/lib/api/client";
+import { ApiError, getErrorMessage } from "@/lib/api/client";
 import type { RecipeDetails, RecipeDetailsIngredient as RecipeIngredient } from "@/lib/api/types";
 import { setRedirectPath } from "@/lib/auth";
+import { useFeedback } from "@/lib/use-feedback";
+import { useFormErrors } from "@/lib/use-form-errors";
 import { useSession } from "@/lib/use-session";
+import { rules } from "@/lib/validation";
 import { mealPlanApi } from "@/features/meal-plan/api";
 import { recipeDetailsApi } from "@/features/recipes/api";
 import { useFavoriteRecipes } from "@/features/recipes/useFavoriteRecipes";
 import Alert from "@/components/ui/Alert";
-import { LoadingState } from "@/components/ui/States";
+import Button, { ButtonLink } from "@/components/ui/Button";
+import Dialog from "@/components/ui/Dialog";
+import FormError from "@/components/ui/FormError";
+import { ErrorState, LoadingState } from "@/components/ui/States";
 import { TextField } from "@/components/ui/Field";
-
-
-
-
-
 
 function getTodayDateInputValue() {
   const today = new Date();
@@ -35,21 +35,22 @@ export default function RecipeDetailsPage() {
   const pathname = usePathname();
   const id = params.id;
   const { status } = useSession();
+  const feedback = useFeedback();
 
   const [recipe, setRecipe] = useState<RecipeDetails | null>(null);
   const [ingredients, setIngredients] = useState<RecipeIngredient[]>([]);
   const [selectedServings, setSelectedServings] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [mealPlanMessage, setMealPlanMessage] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<{ message: string; notFound: boolean } | null>(null);
+  // Raised by "Try again" to load the recipe once more.
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [wasAddedToMealPlan, setWasAddedToMealPlan] = useState(false);
   const [isAddingToMealPlan, setIsAddingToMealPlan] = useState(false);
   const [isMealPlanDialogOpen, setIsMealPlanDialogOpen] = useState(false);
   const [plannedDate, setPlannedDate] = useState(getTodayDateInputValue);
-  const [mealPlanServings, setMealPlanServings] = useState(1);
-  const [mealPlanValidationErrors, setMealPlanValidationErrors] = useState<string[]>([]);
-  const [favoriteMessage, setFavoriteMessage] = useState<string | null>(null);
-  const favorites = useFavoriteRecipes(setFavoriteMessage);
+  const [mealPlanServings, setMealPlanServings] = useState("1");
+  const mealPlanErrors = useFormErrors(["plannedDate", "servings"] as const);
+  const favorites = useFavoriteRecipes();
   const isFavorite = favorites.favoriteIds.has(Number(id));
   const isTogglingFavorite = favorites.pendingRecipeId === Number(id);
 
@@ -63,9 +64,13 @@ export default function RecipeDetailsPage() {
         setRecipe(details);
         setIngredients(details.ingredients);
         setSelectedServings(servings);
-        setMealPlanServings(servings);
+        setMealPlanServings(String(servings));
+        setLoadError(null);
       } catch (error) {
-        setErrorMessage(getErrorMessage(error, "Recipe details could not be loaded."));
+        setLoadError({
+          message: getErrorMessage(error, "Recipe details could not be loaded."),
+          notFound: error instanceof ApiError && error.status === 404
+        });
       } finally {
         setIsLoading(false);
       }
@@ -76,7 +81,7 @@ export default function RecipeDetailsPage() {
     }
 
     fetchRecipeDetails();
-  }, [id, status]);
+  }, [id, status, loadAttempt]);
 
   useEffect(() => {
     if (!recipe) {
@@ -88,24 +93,33 @@ export default function RecipeDetailsPage() {
         const preview = await recipeDetailsApi.preview(id, selectedServings);
         setIngredients(preview.ingredients);
       } catch (error) {
-        setErrorMessage(getErrorMessage(error, "Ingredient quantities could not be updated."));
+        // The recipe stays on screen; only the scaled amounts are missing.
+        feedback.fail(error, "Ingredient amounts could not be updated for this number of servings.");
       }
     }
 
     fetchPreview();
-  }, [id, recipe, selectedServings]);
+  }, [feedback, id, recipe, selectedServings]);
 
   if (isLoading) {
-    return (
-      <LoadingState label="Loading recipe details..." />
-    );
+    return <LoadingState label="Loading recipe details..." />;
   }
 
-  if (!recipe || errorMessage) {
-    return (
-      <Alert tone="danger" title="Recipe could not be shown">
-        {errorMessage ?? "Recipe details could not be loaded."}
-      </Alert>
+  if (loadError || !recipe) {
+    return loadError?.notFound ? (
+      <ErrorState
+        title="This recipe does not exist"
+        message="It may have been removed. Browse the other recipes instead."
+      />
+    ) : (
+      <ErrorState
+        title="Recipe could not be shown"
+        message={loadError?.message ?? "Recipe details could not be loaded."}
+        onRetry={() => {
+          setIsLoading(true);
+          setLoadAttempt((attempt) => attempt + 1);
+        }}
+      />
     );
   }
 
@@ -126,11 +140,10 @@ export default function RecipeDetailsPage() {
       return;
     }
 
-    setMealPlanMessage(null);
-    setMealPlanValidationErrors([]);
+    mealPlanErrors.reset();
     setWasAddedToMealPlan(false);
     setPlannedDate((currentDate) => currentDate || getTodayDateInputValue());
-    setMealPlanServings(Math.max(1, selectedServings || recipe.servings || 1));
+    setMealPlanServings(String(Math.max(1, selectedServings || recipe.servings || 1)));
     setIsMealPlanDialogOpen(true);
   }
 
@@ -140,41 +153,38 @@ export default function RecipeDetailsPage() {
     }
 
     setIsMealPlanDialogOpen(false);
-    setMealPlanValidationErrors([]);
+    mealPlanErrors.reset();
   }
 
-  async function handleAddToMealPlan() {
+  async function handleAddToMealPlan(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
+
     if (!recipe) {
       return;
     }
 
-    setMealPlanMessage(null);
-    setWasAddedToMealPlan(false);
-    setMealPlanValidationErrors([]);
+    const isValid = mealPlanErrors.check(
+      { plannedDate, servings: mealPlanServings },
+      {
+        plannedDate: [rules.required("Choose the day you will cook it.")],
+        servings: [
+          rules.required("Servings is required."),
+          (value) => (Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 50 ? null : "Use a whole number from 1 to 50.")
+        ]
+      }
+    );
 
-    const validationErrors: string[] = [];
-
-    if (!plannedDate) {
-      validationErrors.push("Date is required.");
-    }
-
-    if (!Number.isInteger(mealPlanServings) || mealPlanServings < 1) {
-      validationErrors.push("Servings must be at least 1.");
-    }
-
-    if (validationErrors.length > 0) {
-      setMealPlanValidationErrors(validationErrors);
+    if (!isValid) {
       return;
     }
 
     try {
       setIsAddingToMealPlan(true);
-      await mealPlanApi.add({ recipeId: recipe.id, servings: mealPlanServings, plannedDate });
-      setMealPlanMessage("Recipe added to meal plan.");
+      await mealPlanApi.add({ recipeId: recipe.id, servings: Number(mealPlanServings), plannedDate });
       setWasAddedToMealPlan(true);
       setIsMealPlanDialogOpen(false);
     } catch (error) {
-      setMealPlanMessage(getErrorMessage(error, "Recipe could not be added to meal plan."));
+      mealPlanErrors.fail(error, "The recipe could not be added to your meal plan.");
     } finally {
       setIsAddingToMealPlan(false);
     }
@@ -185,7 +195,6 @@ export default function RecipeDetailsPage() {
       return;
     }
 
-    setFavoriteMessage(null);
     void favorites.toggleFavorite(recipe.id);
   }
 
@@ -257,102 +266,80 @@ export default function RecipeDetailsPage() {
 
           <div className="border-t border-slate-100 pt-6">
             <div className="flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={openMealPlanDialog}
-                disabled={isAddingToMealPlan}
-                className="primary-button"
-              >
+              <Button onClick={openMealPlanDialog} disabled={isAddingToMealPlan}>
                 Add to Meal Plan
-              </button>
-              {wasAddedToMealPlan && (
-                <Link href="/meal-plan" className="secondary-button">
-                  Go to Meal Plan
-                </Link>
-              )}
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant={isFavorite ? "primary" : "secondary"}
                 onClick={handleToggleFavorite}
-                disabled={isTogglingFavorite}
-                className={isFavorite ? "primary-button" : "secondary-button"}
+                isLoading={isTogglingFavorite}
+                loadingText="Saving..."
+                aria-pressed={isFavorite}
               >
-                {isTogglingFavorite ? "Saving..." : isFavorite ? "♥ Saved" : "♡ Save"}
-              </button>
+                {isFavorite ? "♥ Saved" : "♡ Save"}
+              </Button>
             </div>
 
-            {mealPlanMessage && (
-              <p className="mt-3 text-sm text-slate-700">{mealPlanMessage}</p>
-            )}
-            {favoriteMessage && (
-              <p className="mt-3 text-sm text-slate-700">{favoriteMessage}</p>
+            {wasAddedToMealPlan && (
+              <Alert tone="success" title="Added to your meal plan" className="mt-4" onDismiss={() => setWasAddedToMealPlan(false)}>
+                <ButtonLink href="/meal-plan" variant="secondary" size="sm" className="mt-2">
+                  Go to Meal Plan
+                </ButtonLink>
+              </Alert>
             )}
           </div>
         </div>
       </div>
 
-      {isMealPlanDialogOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 px-4 py-6">
-          <div className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-6 shadow-lg">
-            <div>
-              <p className="eyebrow">Meal Plan</p>
-              <h2 className="mt-2 text-xl font-semibold tracking-normal text-slate-950">
-                Add {recipe.title}
-              </h2>
-            </div>
+      <Dialog
+        open={isMealPlanDialogOpen}
+        onClose={closeMealPlanDialog}
+        title={`Add ${recipe.title}`}
+        description="Choose the day you will cook it and how many people it is for."
+        footer={
+          <>
+            <Button variant="secondary" onClick={closeMealPlanDialog} disabled={isAddingToMealPlan}>
+              Cancel
+            </Button>
+            <Button type="submit" form="meal-plan-form" isLoading={isAddingToMealPlan} loadingText="Adding...">
+              Add to Meal Plan
+            </Button>
+          </>
+        }
+      >
+        <form id="meal-plan-form" className="space-y-4" onSubmit={handleAddToMealPlan} noValidate>
+          <TextField
+            label="Date"
+            id="planned-date"
+            type="date"
+            value={plannedDate}
+            error={mealPlanErrors.fieldErrors.plannedDate}
+            onChange={(event) => {
+              setPlannedDate(event.target.value);
+              mealPlanErrors.clearField("plannedDate");
+            }}
+            required
+          />
 
-            <div className="mt-5 space-y-4">
-              <TextField
-                label="Date"
-                id="planned-date"
-                type="date"
-                value={plannedDate}
-                onChange={(event) => setPlannedDate(event.target.value)}
-                required
-              />
+          <TextField
+            label="Servings"
+            id="meal-plan-servings"
+            type="number"
+            min="1"
+            max="50"
+            step="1"
+            value={mealPlanServings}
+            error={mealPlanErrors.fieldErrors.servings}
+            onChange={(event) => {
+              setMealPlanServings(event.target.value);
+              mealPlanErrors.clearField("servings");
+            }}
+            required
+          />
 
-              <TextField
-                label="Servings"
-                id="meal-plan-servings"
-                type="number"
-                min="1"
-                step="1"
-                value={mealPlanServings}
-                onChange={(event) =>
-                    setMealPlanServings(Number(event.target.value))
-                  }
-                required
-              />
-
-              {mealPlanValidationErrors.length > 0 && (
-                <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-                  {mealPlanValidationErrors.map((validationError) => (
-                    <p key={validationError}>{validationError}</p>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="mt-6 flex flex-wrap justify-end gap-3">
-              <button
-                type="button"
-                onClick={closeMealPlanDialog}
-                disabled={isAddingToMealPlan}
-                className="secondary-button"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleAddToMealPlan}
-                disabled={isAddingToMealPlan}
-                className="primary-button"
-              >
-                {isAddingToMealPlan ? "Adding..." : "Add to Meal Plan"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          <FormError message={mealPlanErrors.formError} />
+        </form>
+      </Dialog>
 
       <div className="grid gap-6 lg:grid-cols-3">
         <section className="app-card p-5 lg:col-span-1">

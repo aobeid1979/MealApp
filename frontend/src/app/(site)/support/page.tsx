@@ -2,22 +2,19 @@
 
 import Link from "next/link";
 import { FormEvent, useRef, useState } from "react";
-import { getErrorMessage } from "@/lib/api/client";
 import { setRedirectPath } from "@/lib/auth";
 import { useSession } from "@/lib/use-session";
+import { useFormErrors } from "@/lib/use-form-errors";
+import { rules } from "@/lib/validation";
 import { supportApi } from "@/features/account/api";
 import PageHeader from "@/components/ui/PageHeader";
 import Alert from "@/components/ui/Alert";
+import Button from "@/components/ui/Button";
+import { TextareaField, TextField } from "@/components/ui/Field";
+import FormError from "@/components/ui/FormError";
 
-type SupportErrors = {
-  title?: string;
-  description?: string;
-  email?: string;
-  phone?: string;
-  contact?: string;
-};
-
-
+const FIELDS = ["title", "description", "name", "email", "phone", "image"] as const;
+type Field = (typeof FIELDS)[number];
 
 export default function SupportPage() {
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -31,27 +28,32 @@ export default function SupportPage() {
   const [guestEmail, setGuestEmail] = useState("");
   const [guestPhone, setGuestPhone] = useState("");
   const [image, setImage] = useState<File | null>(null);
-  const [errors, setErrors] = useState<SupportErrors>({});
-  const [message, setMessage] = useState<string | null>(null);
-  const [apiError, setApiError] = useState<string | null>(null);
+  const errors = useFormErrors<Field>(FIELDS);
+  const [isSent, setIsSent] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setMessage(null);
-    setApiError(null);
+    setIsSent(false);
 
-    const validationErrors = validateSupportForm({
-      title,
-      description,
-      isLoggedIn,
-      guestEmail,
-      guestPhone
-    });
+    const isValid = errors.check(
+      { title, description, name: guestName, email: guestEmail, phone: guestPhone, image: "" },
+      {
+        title: [rules.required("Title is required.")],
+        description: [rules.required("Description is required.")],
+        ...(isLoggedIn
+          ? {}
+          : {
+              email: [
+                (value: string) =>
+                  value.trim() || guestPhone.trim() ? null : "Add an email or a phone number so we can reply.",
+                rules.email()
+              ]
+            })
+      }
+    );
 
-    setErrors(validationErrors);
-
-    if (Object.keys(validationErrors).length > 0) {
+    if (!isValid) {
       return;
     }
 
@@ -96,10 +98,10 @@ export default function SupportPage() {
         imageInputRef.current.value = "";
       }
 
-      setErrors({});
-      setMessage("Your support request has been sent successfully.");
+      errors.reset();
+      setIsSent(true);
     } catch (error) {
-      setApiError(getErrorMessage(error, "Support request could not be sent."));
+      errors.fail(error, "Your support request could not be sent.");
     } finally {
       setIsSubmitting(false);
     }
@@ -107,6 +109,15 @@ export default function SupportPage() {
 
   function handleLoginClick() {
     setRedirectPath("/support");
+  }
+
+  // Updates one field and removes its error while the user types.
+  function change(field: Field, set: (value: string) => void) {
+    return (event: { target: { value: string } }) => {
+      set(event.target.value);
+      errors.clearField(field);
+      if (field === "phone") errors.clearField("email");
+    };
   }
 
   return (
@@ -118,165 +129,116 @@ export default function SupportPage() {
       />
 
       <div className="grid gap-6 lg:grid-cols-[1.4fr_0.8fr]">
-        <form className="app-card space-y-5 p-6 sm:p-8" onSubmit={handleSubmit}>
+        <form className="app-card space-y-5 p-6 sm:p-8" onSubmit={handleSubmit} noValidate>
+          {isSent && (
+            <Alert tone="success" title="Your request has been sent" onDismiss={() => setIsSent(false)}>
+              Thank you. Support will reply {isLoggedIn ? "to your account email" : "using the contact details you gave"}.
+            </Alert>
+          )}
+
           {isLoggedIn ? (
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+            <div className="rounded-lg border border-brand-200 bg-brand-50 p-4 text-sm text-brand-800">
               You are contacting support as {userName || userEmail || "your account"}.
-              {userEmail && (
-                <span className="block font-medium">{userEmail}</span>
-              )}
+              {userEmail && <span className="block font-medium">{userEmail}</span>}
             </div>
           ) : (
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-              <p className="text-sm font-semibold text-slate-950">
-                Contact information
-              </p>
-              <p className="mt-2 text-sm leading-6 text-slate-600">
-                Add an email or phone number so support can reply to you.
-              </p>
+            <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-4">
+              <p className="text-sm font-semibold text-neutral-950">Contact information</p>
+              <p className="mt-2 text-sm leading-6 text-neutral-600">Add an email or phone number so support can reply to you.</p>
 
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <div className="sm:col-span-2">
-                  <label className="form-label" htmlFor="support-guest-name">
-                    Name
-                  </label>
-                  <input
+                  <TextField
+                    label="Name"
                     id="support-guest-name"
                     name="guestName"
                     type="text"
+                    autoComplete="name"
                     value={guestName}
-                    onChange={(event) => setGuestName(event.target.value)}
-                    className="form-input"
+                    error={errors.fieldErrors.name}
+                    onChange={change("name", setGuestName)}
                     placeholder="Your name"
                   />
                 </div>
-
-                <div>
-                  <label className="form-label" htmlFor="support-guest-email">
-                    Email
-                  </label>
-                  <input
-                    id="support-guest-email"
-                    name="guestEmail"
-                    type="email"
-                    value={guestEmail}
-                    onChange={(event) => setGuestEmail(event.target.value)}
-                    className="form-input"
-                    placeholder="you@example.com"
-                  />
-                  {errors.email && (
-                    <p className="mt-2 text-xs font-medium text-red-700">
-                      {errors.email}
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="form-label" htmlFor="support-guest-phone">
-                    Phone number
-                  </label>
-                  <input
-                    id="support-guest-phone"
-                    name="guestPhone"
-                    type="tel"
-                    value={guestPhone}
-                    onChange={(event) => setGuestPhone(event.target.value)}
-                    className="form-input"
-                    placeholder="+46..."
-                  />
-                  {errors.phone && (
-                    <p className="mt-2 text-xs font-medium text-red-700">
-                      {errors.phone}
-                    </p>
-                  )}
-                </div>
+                <TextField
+                  label="Email"
+                  id="support-guest-email"
+                  name="guestEmail"
+                  type="email"
+                  autoComplete="email"
+                  value={guestEmail}
+                  error={errors.fieldErrors.email}
+                  onChange={change("email", setGuestEmail)}
+                  placeholder="you@example.com"
+                />
+                <TextField
+                  label="Phone number"
+                  id="support-guest-phone"
+                  name="guestPhone"
+                  type="tel"
+                  autoComplete="tel"
+                  value={guestPhone}
+                  error={errors.fieldErrors.phone}
+                  onChange={change("phone", setGuestPhone)}
+                  placeholder="+46..."
+                />
               </div>
 
-              {errors.contact && (
-                <p className="mt-3 text-xs font-medium text-red-700">
-                  {errors.contact}
-                </p>
-              )}
-
               <div className="mt-4 flex flex-wrap items-center gap-3">
-                <p className="text-sm text-slate-600">Already have an account?</p>
-                <Link
-                  href="/login"
-                  onClick={handleLoginClick}
-                  className="secondary-button"
-                >
+                <p className="text-sm text-neutral-600">Already have an account?</p>
+                <Link href="/login" onClick={handleLoginClick} className="secondary-button">
                   Log in
                 </Link>
               </div>
             </div>
           )}
 
-          <div>
-            <label className="form-label" htmlFor="support-title">
-              Title
-            </label>
-            <input
-              id="support-title"
-              maxLength={200}
-              name="title"
-              type="text"
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              className="form-input"
-              placeholder="Short summary"
-            />
-            {errors.title && (
-              <p className="mt-2 text-xs font-medium text-red-700">
-                {errors.title}
-              </p>
-            )}
-          </div>
+          <TextField
+            label="Title"
+            id="support-title"
+            maxLength={200}
+            name="title"
+            type="text"
+            value={title}
+            error={errors.fieldErrors.title}
+            onChange={change("title", setTitle)}
+            placeholder="Short summary"
+          />
 
-          <div>
-            <label className="form-label" htmlFor="support-description">
-              Description
-            </label>
-            <textarea
-              id="support-description"
-              maxLength={10000}
-              name="description"
-              rows={7}
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-              className="form-input resize-y"
-              placeholder="Tell us what happened or what you need help with."
-            />
-            {errors.description && (
-              <p className="mt-2 text-xs font-medium text-red-700">
-                {errors.description}
-              </p>
-            )}
-          </div>
+          <TextareaField
+            label="Description"
+            id="support-description"
+            maxLength={10000}
+            name="description"
+            rows={7}
+            value={description}
+            error={errors.fieldErrors.description}
+            onChange={change("description", setDescription)}
+            className="resize-y"
+            placeholder="Tell us what happened or what you need help with."
+          />
 
-          <div>
-            <label className="form-label" htmlFor="support-image">
-              Image
-            </label>
-            <input
-              id="support-image"
-              name="image"
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              ref={imageInputRef}
-              onChange={(event) => setImage(event.target.files?.[0] ?? null)}
-              className="form-input file:mr-4 file:rounded-md file:border-0 file:bg-emerald-50 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-emerald-800 hover:file:bg-emerald-100"
-            />
-            <p className="mt-2 text-xs text-slate-500">
-              Optional screenshot or image attachment.
-            </p>
-          </div>
+          <TextField
+            label="Image"
+            id="support-image"
+            name="image"
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            ref={imageInputRef}
+            hint="Optional screenshot or image: PNG, JPEG or WebP."
+            error={errors.fieldErrors.image}
+            onChange={(event) => {
+              setImage(event.target.files?.[0] ?? null);
+              errors.clearField("image");
+            }}
+            className="file:mr-4 file:rounded-md file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-brand-800 hover:file:bg-brand-100"
+          />
 
-          {message && <Alert tone="success">{message}</Alert>}
-          {apiError && <Alert tone="danger">{apiError}</Alert>}
+          <FormError message={errors.formError} />
 
-          <button type="submit" disabled={isSubmitting} className="primary-button">
-            {isSubmitting ? "Sending..." : "Send"}
-          </button>
+          <Button type="submit" isLoading={isSubmitting} loadingText="Sending...">
+            Send
+          </Button>
         </form>
 
         <aside className="app-card h-fit p-6 sm:p-8">
@@ -305,40 +267,4 @@ export default function SupportPage() {
       </div>
     </section>
   );
-}
-
-function validateSupportForm({
-  title,
-  description,
-  isLoggedIn,
-  guestEmail,
-  guestPhone
-}: {
-  title: string;
-  description: string;
-  isLoggedIn: boolean;
-  guestEmail: string;
-  guestPhone: string;
-}) {
-  const validationErrors: SupportErrors = {};
-  const trimmedEmail = guestEmail.trim();
-  const trimmedPhone = guestPhone.trim();
-
-  if (!title.trim()) {
-    validationErrors.title = "Title is required.";
-  }
-
-  if (!description.trim()) {
-    validationErrors.description = "Description is required.";
-  }
-
-  if (!isLoggedIn && !trimmedEmail && !trimmedPhone) {
-    validationErrors.contact = "Email or phone number is required.";
-  }
-
-  if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-    validationErrors.email = "Enter a valid email address.";
-  }
-
-  return validationErrors;
 }

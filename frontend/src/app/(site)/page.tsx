@@ -1,44 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
-import { getErrorMessage } from "@/lib/api/client";
+import { useMemo } from "react";
 import type { Category, Recipe } from "@/lib/api/types";
+import { useAsyncList } from "@/lib/use-async-list";
 import { categoryApi } from "@/features/catalog/api";
 import { searchRecipes } from "@/features/recipes/api";
 import RecipeCard from "@/features/recipes/components/RecipeCard";
-import Alert from "@/components/ui/Alert";
-import { EmptyState, LoadingState } from "@/components/ui/States";
-
-
-
+import { DataState, Skeleton } from "@/components/ui/States";
 
 const heroImageUrl =
   "https://images.unsplash.com/photo-1498837167922-ddd27525d352";
 
 export default function Home() {
-  const [recipes, setRecipes] = useState<Recipe[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const recipes = useAsyncList<Recipe>(() => searchRecipes(), "The recipes could not be loaded.");
+  // The category tiles are an extra: while they load they show placeholders, and if they fail the section is left out.
+  const categories = useAsyncList<Category>(categoryApi.list, "The categories could not be loaded.");
 
-  useEffect(() => {
-    async function loadHomeData() {
-      try {
-        const [loadedRecipes, loadedCategories] = await Promise.all([searchRecipes(), categoryApi.list()]);
-        setRecipes(loadedRecipes);
-        setCategories(loadedCategories);
-      } catch (error) {
-        setErrorMessage(getErrorMessage(error, "Home page data could not be loaded."));
-      } finally {
-        setIsLoading(false);
-      }
-    }
-
-    loadHomeData();
-  }, []);
-
-  const featuredRecipes = useMemo(() => recipes.slice(-4).reverse(), [recipes]);
+  const featuredRecipes = useMemo(() => recipes.items.slice(-4).reverse(), [recipes.items]);
+  const showCategories = categories.isLoading || (!categories.error && categories.items.length > 0);
 
   return (
     <div className="space-y-14">
@@ -85,20 +65,23 @@ export default function Home() {
           </Link>
         </div>
 
-        {isLoading && <LoadingState label="Loading featured recipes..." variant="inline" />}
-        {errorMessage && <Alert tone="danger">{errorMessage}</Alert>}
-
-        {!isLoading && !errorMessage && featuredRecipes.length === 0 && (
-          <EmptyState variant="inline" title="No recipes yet." description="New recipes will appear here as soon as they are added." />
-        )}
-
-        {!isLoading && !errorMessage && featuredRecipes.length > 0 && (
+        <DataState
+          variant="inline"
+          isLoading={recipes.isLoading}
+          error={recipes.error}
+          onRetry={() => void recipes.reload()}
+          isEmpty={featuredRecipes.length === 0}
+          loadingLabel="Loading featured recipes..."
+          errorTitle="Featured recipes could not be loaded"
+          emptyTitle="No recipes yet"
+          emptyDescription="New recipes will appear here as soon as they are added."
+        >
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {featuredRecipes.map((recipe) => (
               <RecipeCard key={recipe.id} recipe={recipe} />
             ))}
           </div>
-        )}
+        </DataState>
       </section>
 
       <section className="grid gap-5 md:grid-cols-3">
@@ -125,14 +108,22 @@ export default function Home() {
         </div>
       </section>
 
+      {showCategories && (
       <section className="space-y-6">
         <div>
           <p className="eyebrow">Categories</p>
           <h2 className="page-title">Find the right kind of meal</h2>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {categories.slice(0, 8).map((category) => (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-busy={categories.isLoading || undefined}>
+          {categories.isLoading &&
+            [1, 2, 3, 4].map((placeholder) => (
+              <div key={placeholder} className="app-card space-y-3 p-5">
+                <Skeleton className="h-5 w-1/2" />
+                <Skeleton className="h-4 w-full" />
+              </div>
+            ))}
+          {categories.items.slice(0, 8).map((category) => (
             <Link
               key={category.id}
               href={`/recipes?categoryId=${category.id}`}
@@ -148,6 +139,7 @@ export default function Home() {
           ))}
         </div>
       </section>
+      )}
 
       <section className="grid gap-6 lg:grid-cols-2 lg:items-center">
         <div className="space-y-4">

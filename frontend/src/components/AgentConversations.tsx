@@ -12,6 +12,7 @@ import {
   isConversation, isConversationDetails, isConversationList, isConversationReply, readAgentResponse
 } from "@/lib/agent-response";
 import Alert from "@/components/ui/Alert";
+import Button from "@/components/ui/Button";
 import { EmptyState, LoadingState } from "@/components/ui/States";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
@@ -139,15 +140,15 @@ export default function AgentConversations() {
     <PageHeader eyebrow="Assistant" title="MealApp Assistant" description="Ask for recipe ideas or help planning your meals." />
     <div className="grid gap-6 md:grid-cols-[240px_minmax(0,1fr)]">
       <aside className="space-y-3 border-b border-slate-200 pb-4 md:border-b-0 md:border-r md:pr-4">
-        <button className="primary-button w-full" onClick={create} disabled={working}>New Chat</button>
+        <Button className="w-full" onClick={create} disabled={working}>New Chat</Button>
         <nav aria-label="Conversations" className="max-h-96 space-y-1 overflow-y-auto">
           {list.items.map(c => <div key={c.id} className="flex items-start gap-1">
             <button className={`min-w-0 flex-1 break-words rounded p-2 text-left text-sm hover:bg-emerald-50 disabled:opacity-50 ${details?.conversation.id === c.id ? "bg-emerald-50 font-semibold text-emerald-800" : ""}`}
               aria-current={details?.conversation.id === c.id ? "true" : undefined} disabled={working} onClick={() => void action(() => open(c.id))}>{c.title}</button>
-            <button className="shrink-0 p-2 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50" aria-label={`Delete ${c.title}`} disabled={working} onClick={() => remove(c)}>Delete</button>
+            <button className="shrink-0 rounded p-2 text-sm text-danger-700 hover:bg-danger-50 disabled:opacity-50" aria-label={`Delete ${c.title}`} disabled={working} onClick={() => remove(c)}>Delete</button>
           </div>)}
         </nav>
-        {!working && !list.items.length && <p className="text-sm text-slate-600">No conversations yet.</p>}
+        {!working && !error && !list.items.length && <p className="text-sm text-neutral-600">No conversations yet. Choose New Chat to start one.</p>}
         <div className="flex gap-2">
           <button className="secondary-button" disabled={working || list.page === 1} onClick={() => void action(async () => setList(await request(`conversations?page=${list.page - 1}`, isConversationList)))}>Previous</button>
           <button className="secondary-button" disabled={working || !list.hasMore} onClick={() => void action(async () => setList(await request(`conversations?page=${list.page + 1}`, isConversationList)))}>Next</button>
@@ -155,8 +156,8 @@ export default function AgentConversations() {
       </aside>
       <div className="min-w-0 space-y-4">
         {working && <LoadingState label={sending ? "Thinking..." : "Loading conversations..."} variant="inline" />}
-        {error && <Alert tone="danger">{error}</Alert>}
-        {!details && !working && <EmptyState variant="inline" title="No conversation open" description="Start a new chat or choose a conversation." />}
+        {error && <Alert tone="danger" title="The assistant could not finish this" onDismiss={() => setError(null)}>{error}</Alert>}
+        {!details && !working && !error && <EmptyState variant="inline" title="No conversation open" description="Start a new chat or choose a conversation." />}
         {details && <>
           <h2 className="text-lg font-semibold break-words">{details.conversation.title}</h2>
           {details.hasMore && <button className="secondary-button" disabled={working} onClick={() => void action(async () => {
@@ -180,7 +181,7 @@ export default function AgentConversations() {
               </>}
             </article>)}
           </div>
-          {failedTurn && <button className="secondary-button" disabled={working} onClick={() => { attempt.current = null; setFailedTurn(false); setRetryPending(false); setError(null); }}>Start a new attempt</button>}
+          {failedTurn && <Button variant="secondary" disabled={working} onClick={() => { attempt.current = null; setFailedTurn(false); setRetryPending(false); setError(null); }}>Start a new attempt</Button>}
           <form onSubmit={send} className="space-y-3">
             <label className="form-label" htmlFor="agent-message">Message</label>
             <textarea id="agent-message" className="form-input" rows={3} maxLength={2000} required value={input}
@@ -192,7 +193,7 @@ export default function AgentConversations() {
                   e.currentTarget.form?.requestSubmit();
                 }
               }} />
-            <button className="primary-button" disabled={working || failedTurn || !input.trim()}>{sending ? "Thinking..." : retryPending ? "Retry same message" : "Send"}</button>
+            <Button type="submit" isLoading={sending} loadingText="Thinking..." disabled={working || failedTurn || !input.trim()}>{retryPending ? "Retry same message" : "Send"}</Button>
           </form>
         </>}
       </div>

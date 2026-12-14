@@ -1,10 +1,14 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import ListState from "@/components/ui/ListState";
+import Button from "@/components/ui/Button";
+import FormError from "@/components/ui/FormError";
+import { DataState } from "@/components/ui/States";
 import type { Ingredient, Recipe, Unit } from "@/lib/api/types";
 import { useAsyncList } from "@/lib/use-async-list";
-import type { useFeedback } from "@/lib/use-feedback";
+import { useFeedback } from "@/lib/use-feedback";
+import { useFormErrors } from "@/lib/use-form-errors";
+import { rules } from "@/lib/validation";
 import { recipeIngredientApi } from "@/features/recipes/api";
 import { SelectField, TextField } from "@/components/ui/Field";
 
@@ -12,10 +16,9 @@ type RecipeIngredientsPanelProps = {
   recipe: Recipe | null;
   ingredients: Ingredient[];
   units: Unit[];
-  feedback: ReturnType<typeof useFeedback>;
 };
 
-export default function RecipeIngredientsPanel({ recipe, ingredients, units, feedback }: RecipeIngredientsPanelProps) {
+export default function RecipeIngredientsPanel({ recipe, ingredients, units }: RecipeIngredientsPanelProps) {
   return (
     <section className="app-card p-6">
       <h2 className="text-xl font-semibold tracking-normal">
@@ -24,7 +27,7 @@ export default function RecipeIngredientsPanel({ recipe, ingredients, units, fee
 
       {recipe ? (
         // A new key reloads everything when another recipe is chosen.
-        <RecipeIngredientsEditor key={recipe.id} recipe={recipe} ingredients={ingredients} units={units} feedback={feedback} />
+        <RecipeIngredientsEditor key={recipe.id} recipe={recipe} ingredients={ingredients} units={units} />
       ) : (
         <p className="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
           Choose Manage Ingredients on a recipe.
@@ -37,21 +40,35 @@ export default function RecipeIngredientsPanel({ recipe, ingredients, units, fee
 function RecipeIngredientsEditor({
   recipe,
   ingredients,
-  units,
-  feedback
+  units
 }: RecipeIngredientsPanelProps & { recipe: Recipe }) {
   const [ingredientId, setIngredientId] = useState("");
   const [unitId, setUnitId] = useState("");
   const [quantity, setQuantity] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const feedback = useFeedback();
+  const errors = useFormErrors(["ingredientId", "unitId", "quantity"] as const);
   const list = useAsyncList(
     () => recipeIngredientApi.list(recipe.id),
-    (error) => feedback.fail(error, "Recipe ingredients could not be loaded.")
+    "Recipe ingredients could not be loaded."
   );
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    feedback.clear();
+
+    const isValid = errors.check(
+      { ingredientId, unitId, quantity },
+      {
+        ingredientId: [rules.required("Choose an ingredient.")],
+        unitId: [rules.required("Choose a unit.")],
+        quantity: [rules.required("Quantity is required."), rules.number(0.01, "Use a quantity above 0.")]
+      }
+    );
+
+    if (!isValid) {
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
@@ -60,24 +77,23 @@ function RecipeIngredientsEditor({
         unitId: Number(unitId),
         quantity: Number(quantity)
       });
-      feedback.succeed("Recipe ingredient added successfully.");
+      feedback.succeed("Recipe ingredient added.");
       setIngredientId("");
       setUnitId("");
       setQuantity("");
       await list.reload();
     } catch (error) {
-      feedback.fail(error, "Recipe ingredient could not be added.");
+      errors.fail(error, "Recipe ingredient could not be added.");
     } finally {
       setIsSubmitting(false);
     }
   }
 
   async function handleDelete(recipeIngredientId: number) {
-    feedback.clear();
 
     try {
       await recipeIngredientApi.remove(recipe.id, recipeIngredientId);
-      feedback.succeed("Recipe ingredient deleted successfully.");
+      feedback.succeed("Recipe ingredient deleted.");
       await list.reload();
     } catch (error) {
       feedback.fail(error, "Recipe ingredient could not be deleted.");
@@ -86,37 +102,44 @@ function RecipeIngredientsEditor({
 
   return (
     <>
-      <form className="mt-5 grid gap-4 sm:grid-cols-[1fr_1fr_1fr_auto]" onSubmit={handleSubmit}>
-        <SelectField label="Ingredient" id="recipe-ingredient" value={ingredientId} onChange={(event) => setIngredientId(event.target.value)} required>
+      <form className="mt-5 grid gap-4 sm:grid-cols-[1fr_1fr_1fr_auto]" onSubmit={handleSubmit} noValidate>
+        <SelectField label="Ingredient" id="recipe-ingredient" value={ingredientId} error={errors.fieldErrors.ingredientId} onChange={(event) => { setIngredientId(event.target.value); errors.clearField("ingredientId"); }} required>
             <option value="">Select ingredient</option>
             {ingredients.map((ingredient) => (
               <option key={ingredient.id} value={ingredient.id}>{ingredient.name}</option>
             ))}
           </SelectField>
 
-        <SelectField label="Unit" id="recipe-unit" value={unitId} onChange={(event) => setUnitId(event.target.value)} required>
+        <SelectField label="Unit" id="recipe-unit" value={unitId} error={errors.fieldErrors.unitId} onChange={(event) => { setUnitId(event.target.value); errors.clearField("unitId"); }} required>
             <option value="">Select unit</option>
             {units.map((unit) => (
               <option key={unit.id} value={unit.id}>{unit.name} ({unit.shortName})</option>
             ))}
           </SelectField>
 
-        <TextField label="Quantity" id="recipe-quantity" type="number" min="0.01" step="0.01" value={quantity} onChange={(event) => setQuantity(event.target.value)} required />
+        <TextField label="Quantity" id="recipe-quantity" type="number" min="0.01" step="0.01" value={quantity} error={errors.fieldErrors.quantity} onChange={(event) => { setQuantity(event.target.value); errors.clearField("quantity"); }} required />
 
-        <div className="flex items-end">
-          <button type="submit" disabled={isSubmitting} className="primary-button w-full">
-            {isSubmitting ? "Adding..." : "Add"}
-          </button>
+        <div className="flex items-start sm:pt-7">
+          <Button type="submit" isLoading={isSubmitting} loadingText="Adding..." className="w-full">
+            Add
+          </Button>
         </div>
       </form>
+      <FormError message={errors.formError} className="mt-4" />
 
-      <ListState
-        isLoading={list.isLoading}
-        isEmpty={list.items.length === 0}
-        loadingText="Loading recipe ingredients..."
-        emptyText="No ingredients added to this recipe."
-      >
-        <div className="mt-5 space-y-3">
+      <div className="mt-5">
+        <DataState
+          variant="inline"
+          isLoading={list.isLoading}
+          error={list.error}
+          onRetry={() => void list.reload()}
+          isEmpty={list.items.length === 0}
+          loadingLabel="Loading recipe ingredients..."
+          errorTitle="Recipe ingredients could not be loaded"
+          emptyTitle="No ingredients yet"
+          emptyDescription="Choose an ingredient, a unit and a quantity above."
+        >
+        <div className="space-y-3">
           {list.items.map((recipeIngredient) => (
             <article key={recipeIngredient.id} className="rounded-lg border border-slate-200 bg-slate-50 p-4">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -134,7 +157,8 @@ function RecipeIngredientsEditor({
             </article>
           ))}
         </div>
-      </ListState>
+      </DataState>
+      </div>
     </>
   );
 }

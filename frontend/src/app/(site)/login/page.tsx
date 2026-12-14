@@ -3,15 +3,18 @@
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { FormEvent, useState } from "react";
-import { getApiBaseUrl, type ApiResponse } from "@/lib/api/client";
+import { ApiError, getApiBaseUrl, readFieldErrors, type ApiResponse } from "@/lib/api/client";
 import { requestLogin } from "@/lib/login-request";
 import {
   clearRedirectPath,
   getRedirectPath,
   saveAuthSession
 } from "@/lib/auth";
-import Alert from "@/components/ui/Alert";
+import Button from "@/components/ui/Button";
 import { TextField } from "@/components/ui/Field";
+import FormError from "@/components/ui/FormError";
+import { useFormErrors } from "@/lib/use-form-errors";
+import { rules } from "@/lib/validation";
 
 type LoginResult = {
   message: string;
@@ -42,13 +45,12 @@ export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [message, setMessage] = useState<string | null>(null);
+  const errors = useFormErrors(["email", "password"] as const);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (isSubmitting) return;
-    setMessage(null);
 
     const fields = new FormData(event.currentTarget);
     const trimmedEmail = String(fields.get("email") ?? "").trim();
@@ -56,18 +58,23 @@ export default function LoginPage() {
 
     // We validate here instead of relying on the browser's built-in popup,
     // which is easy to miss and made the login look like it did nothing.
-    if (!trimmedEmail || !submittedPassword) {
-      setMessage("Please enter both your email and your password.");
-      return;
-    }
+    const isValid = errors.check(
+      { email: trimmedEmail, password: submittedPassword },
+      {
+        email: [
+          rules.required("Enter your email address."),
+          rules.email("Log in with your email address (for example name@example.com), not a username.")
+        ],
+        password: [rules.required("Enter your password.")]
+      }
+    );
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      setMessage("Please log in with your email address (for example name@example.com), not a username.");
+    if (!isValid) {
       return;
     }
 
     if (!API_URL) {
-      setMessage("Login is temporarily unavailable. Please contact the app administrator.");
+      errors.setFormError("Login is temporarily unavailable. Please contact the app administrator.");
       return;
     }
 
@@ -84,7 +91,8 @@ export default function LoginPage() {
       }
 
       if (!data || !data.isSuccess || !response.ok) {
-        throw new Error(data?.errorMessages?.[0] ?? `Login failed (HTTP ${response.status}).`);
+        const messages = data?.errorMessages?.length ? data.errorMessages : [`Login failed (HTTP ${response.status}).`];
+        throw new ApiError(messages[0], response.status, messages, null, readFieldErrors(data?.validationErrors));
       }
 
       if (!data.result?.token) {
@@ -113,12 +121,9 @@ export default function LoginPage() {
 
       router.push("/");
     } catch (error) {
-      setMessage(
-        error instanceof TypeError
-          ? "Unable to connect to the server. Please try again."
-          : error instanceof Error
-            ? error.message
-            : "Login failed."
+      errors.fail(
+        error instanceof TypeError ? new Error("Unable to connect to the server. Please try again.") : error,
+        "Login failed."
       );
     } finally {
       setIsSubmitting(false);
@@ -141,7 +146,11 @@ export default function LoginPage() {
           type="email"
           autoComplete="username"
           value={email}
-          onChange={(event) => setEmail(event.target.value)}
+          error={errors.fieldErrors.email}
+          onChange={(event) => {
+            setEmail(event.target.value);
+            errors.clearField("email");
+          }}
           required
         />
 
@@ -152,26 +161,22 @@ export default function LoginPage() {
           type="password"
           autoComplete="current-password"
           value={password}
-          onChange={(event) => setPassword(event.target.value)}
+          error={errors.fieldErrors.password}
+          onChange={(event) => {
+            setPassword(event.target.value);
+            errors.clearField("password");
+          }}
           required
         />
 
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="primary-button w-full"
-        >
-          {isSubmitting ? "Logging in..." : "Login"}
-        </button>
+        <FormError message={errors.formError} />
+
+        <Button type="submit" isLoading={isSubmitting} loadingText="Logging in..." className="w-full">
+          Login
+        </Button>
       </form>
       <Link href="/forgot-password" className="mt-4 inline-block text-sm underline">Forgot your password?</Link>
       <p className="mt-3 text-sm text-slate-600">After five failed attempts, sign-in is paused for five minutes. Wait before trying again.</p>
-
-      {message && (
-        <Alert tone="danger" className="mt-4">
-          {message}
-        </Alert>
-      )}
     </section>
   );
 }

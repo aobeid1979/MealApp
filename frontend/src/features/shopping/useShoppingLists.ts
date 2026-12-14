@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { getErrorMessage } from "@/lib/api/client";
 import type { Ingredient, ShoppingList, Unit } from "@/lib/api/types";
 import { useFeedback } from "@/lib/use-feedback";
 import { ingredientApi, unitApi } from "@/features/catalog/api";
@@ -17,51 +18,57 @@ export function useShoppingLists() {
   const [hideCompleted, setHideCompleted] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const { fail, succeed, clear } = feedback;
+  const { fail, succeed } = feedback;
+  const latestLoad = useRef(0);
 
-  useEffect(() => {
-    let isCurrent = true;
+  // Loads the lists together with what the add-item form needs; only the newest load may change the state.
+  const load = useCallback(async () => {
+    const request = ++latestLoad.current;
+    setIsLoading(true);
+    setLoadError(null);
 
-    async function loadEverything() {
-      try {
-        const [loadedLists, loadedIngredients, loadedUnits, account] = await Promise.all([
-          shoppingApi.myLists(),
-          ingredientApi.list(),
-          unitApi.list(),
-          accountRequest<Account>()
-        ]);
+    try {
+      const [loadedLists, loadedIngredients, loadedUnits, account] = await Promise.all([
+        shoppingApi.myLists(),
+        ingredientApi.list(),
+        unitApi.list(),
+        accountRequest<Account>()
+      ]);
 
-        if (isCurrent) {
-          setLists(loadedLists);
-          setIngredients(loadedIngredients);
-          setUnits(loadedUnits);
-          setHideCompleted(account.preferences.hideCompletedShoppingItems);
-        }
-      } catch (error) {
-        if (isCurrent) {
-          setLoadError(error instanceof Error ? error.message : "Shopping lists could not be loaded.");
-        }
-      } finally {
-        if (isCurrent) {
-          setIsLoading(false);
-        }
+      if (request === latestLoad.current) {
+        setLists(loadedLists);
+        setIngredients(loadedIngredients);
+        setUnits(loadedUnits);
+        setHideCompleted(account.preferences.hideCompletedShoppingItems);
+      }
+    } catch (error) {
+      if (request === latestLoad.current) {
+        setLoadError(getErrorMessage(error, "Your shopping lists could not be loaded."));
+      }
+    } finally {
+      if (request === latestLoad.current) {
+        setIsLoading(false);
       }
     }
+  }, []);
 
-    void loadEverything();
+  useEffect(() => {
+    const requests = latestLoad;
+    // Runs once when the screen opens; the state updates happen after the requests finish.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load();
 
     return () => {
-      isCurrent = false;
+      // Ignore answers that arrive after the screen is gone.
+      requests.current++;
     };
-  }, []);
+  }, [load]);
 
   const refresh = useCallback(async () => setLists(await shoppingApi.myLists()), []);
 
   // Runs one change, refreshes the lists and shows the outcome.
   const run = useCallback(
     async (action: () => Promise<unknown>, success: string, failure: string) => {
-      clear();
-
       try {
         await action();
         await refresh();
@@ -72,13 +79,11 @@ export function useShoppingLists() {
         return false;
       }
     },
-    [clear, fail, refresh, succeed]
+    [fail, refresh, succeed]
   );
 
   const toggleItem = useCallback(
     async (itemId: number) => {
-      clear();
-
       try {
         const updated = await shoppingApi.toggleItem(itemId);
         setLists((current) =>
@@ -88,17 +93,13 @@ export function useShoppingLists() {
         fail(error, "Shopping list item could not be updated.");
       }
     },
-    [clear, fail]
+    [fail]
   );
 
   const addItem = useCallback(
     (shoppingListId: number, name: string, quantity: string, unitId: string) => {
+      // The form checks the name before it calls this.
       const itemName = name.trim();
-
-      if (!itemName) {
-        fail(new Error("Item name is required."), "Item name is required.");
-        return Promise.resolve(false);
-      }
 
       const match = findMatchingIngredient(ingredients, itemName);
       const amount = {
@@ -107,13 +108,12 @@ export function useShoppingLists() {
       };
       const item: NewShoppingListItem = match ? { ingredientId: match.id, ...amount } : { customName: itemName, ...amount };
 
-      return run(() => shoppingApi.addItem(shoppingListId, item), "Shopping list item added.", "Shopping list item could not be added.");
+      return run(() => shoppingApi.addItem(shoppingListId, item), "Item added.", "Shopping list item could not be added.");
     },
-    [fail, ingredients, run]
+    [ingredients, run]
   );
 
   return {
-    feedback,
     lists,
     ingredients,
     units,
@@ -121,12 +121,13 @@ export function useShoppingLists() {
     setHideCompleted,
     isLoading,
     loadError,
+    reload: load,
     toggleItem,
     addItem,
     updateItem: (itemId: number, changes: ShoppingListItemChanges) =>
-      run(() => shoppingApi.updateItem(itemId, changes), "Shopping list item updated.", "Shopping list item could not be updated."),
+      run(() => shoppingApi.updateItem(itemId, changes), "Item updated.", "Shopping list item could not be updated."),
     deleteItem: (itemId: number) =>
-      run(() => shoppingApi.deleteItem(itemId), "Shopping list item deleted.", "Shopping list item could not be deleted."),
+      run(() => shoppingApi.deleteItem(itemId), "Item deleted.", "Shopping list item could not be deleted."),
     renameList: (shoppingListId: number, name: string) =>
       run(() => shoppingApi.rename(shoppingListId, name), "Shopping list renamed.", "Shopping list could not be renamed."),
     deleteList: (shoppingListId: number) =>

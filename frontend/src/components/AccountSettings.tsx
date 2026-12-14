@@ -3,77 +3,246 @@
 import { FormEvent, useState } from "react";
 import { Account, accountRequest, syncAccountSession } from "@/features/account/api";
 import { clearAuthSession, clearRedirectPath } from "@/lib/auth";
+import { useFeedback } from "@/lib/use-feedback";
+import { useFormErrors } from "@/lib/use-form-errors";
+import { rules } from "@/lib/validation";
 import Alert from "@/components/ui/Alert";
+import Button from "@/components/ui/Button";
+import { CheckboxField, TextField } from "@/components/ui/Field";
+import FormError from "@/components/ui/FormError";
 
-export default function AccountSettings({ account, onChange, onDeleted }: { account: Account; onChange: (account: Account) => void; onDeleted: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState(false);
-  const [deleting, setDeleting] = useState(false);
+type AccountSettingsProps = { account: Account; onChange: (account: Account) => void; onDeleted: () => void };
 
-  async function submit(event: FormEvent<HTMLFormElement>, action: "profile" | "preferences" | "email" | "delete") {
+/** The settings on the profile page. Each part saves on its own and shows its own messages. */
+export default function AccountSettings({ account, onChange, onDeleted }: AccountSettingsProps) {
+  return (
+    <section className="app-card p-6 sm:p-8">
+      <h2 className="text-xl font-semibold">Account settings</h2>
+      <div className="mt-5 space-y-8">
+        <NameForm key={`${account.firstName}:${account.lastName}`} account={account} onChange={onChange} />
+        <PreferencesForm account={account} onChange={onChange} />
+        <EmailForm account={account} />
+        <DeleteAccount onDeleted={onDeleted} />
+      </div>
+    </section>
+  );
+}
+
+// Reads the text of one form field by name.
+function readField(form: HTMLFormElement, name: string) {
+  return String(new FormData(form).get(name) ?? "");
+}
+
+// Clears a field's error as soon as the user types in it.
+function clearOnInput(clearField: (field: never) => void) {
+  return (event: FormEvent<HTMLFormElement>) => {
+    const name = (event.target as HTMLInputElement).name;
+    if (name) clearField(name as never);
+  };
+}
+
+function NameForm({ account, onChange }: Omit<AccountSettingsProps, "onDeleted">) {
+  const feedback = useFeedback();
+  const errors = useFormErrors(["firstName", "lastName"] as const);
+  const [isSaving, setIsSaving] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
-    const form = event.currentTarget;
-    const fields = new FormData(form);
-    const value = (key: string) => String(fields.get(key) ?? "");
-    const body = action === "profile" ? { firstName: value("firstName").trim(), lastName: value("lastName").trim() }
-      : action === "preferences" ? { defaultServings: value("defaultServings") ? Number(value("defaultServings")) : null, hideCompletedShoppingItems: fields.has("hideCompletedShoppingItems") }
-      : action === "email" ? { newEmail: value("newEmail").trim(), currentPassword: value("currentPassword") }
-      : { currentPassword: value("currentPassword"), confirmation: value("confirmation") };
-    setBusy(true); setMessage(""); setError(false);
+    const values = { firstName: readField(event.currentTarget, "firstName"), lastName: readField(event.currentTarget, "lastName") };
+    const isValid = errors.check(values, {
+      firstName: [rules.required("First name is required."), rules.maxLength(100)],
+      lastName: [rules.required("Last name is required."), rules.maxLength(100)]
+    });
+
+    if (!isValid) return;
+
+    setIsSaving(true);
+
     try {
-      if (action === "profile" || action === "preferences") {
-        const updated = await accountRequest<Account>(`/${action}`, "PUT", body);
-        syncAccountSession(updated); onChange(updated);
-        setMessage(action === "profile" ? "Name updated." : "Preferences saved.");
-      } else {
-        const result = await accountRequest<{ message: string }>(action === "delete" ? "" : "/email", action === "delete" ? "DELETE" : "POST", body);
-        if (action === "delete") { clearAuthSession(); clearRedirectPath(); onDeleted(); return; }
-        setMessage(result.message);
-        form.reset();
-      }
-    } catch (err) { setError(true); setMessage(err instanceof Error ? err.message : "Unable to save changes."); }
-    finally { setBusy(false); }
+      const updated = await accountRequest<Account>("/profile", "PUT", { firstName: values.firstName.trim(), lastName: values.lastName.trim() });
+      syncAccountSession(updated);
+      onChange(updated);
+      feedback.succeed("Name updated.");
+    } catch (error) {
+      errors.fail(error, "Your name could not be saved.");
+    } finally {
+      setIsSaving(false);
+    }
   }
 
-  return <section className="app-card p-6 sm:p-8">
-    <h2 className="text-xl font-semibold">Account settings</h2>
-    {message && <Alert tone={error ? "danger" : "success"} className="mt-4">{message}</Alert>}
-    <fieldset disabled={busy} className="mt-5 space-y-8">
-      <form onSubmit={event => submit(event, "profile")} className="space-y-3" key={`${account.firstName}:${account.lastName}`}>
-        <h3 className="font-semibold">Your name</h3>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div><label htmlFor="firstName" className="form-label">First name</label><input id="firstName" name="firstName" className="form-input" autoComplete="given-name" required maxLength={100} defaultValue={account.firstName} /></div>
-          <div><label htmlFor="lastName" className="form-label">Last name</label><input id="lastName" name="lastName" className="form-input" autoComplete="family-name" required maxLength={100} defaultValue={account.lastName} /></div>
-        </div><button className="primary-button" type="submit">Save name</button>
-      </form>
-      <form onSubmit={event => submit(event, "preferences")} className="space-y-3">
-        <h3 className="font-semibold">Meal and shopping preferences</h3>
-        <label className="form-label" htmlFor="defaultServings">Default servings for recipes</label>
-        <input id="defaultServings" name="defaultServings" className="form-input" type="number" min={1} max={50} defaultValue={account.preferences.defaultServings ?? ""} placeholder="Use each recipe’s original servings" />
-        <p className="text-sm text-slate-600">Leave blank to use the original recipe amount. Existing meal plans stay unchanged.</p>
-        <label className="flex items-center gap-2"><input type="checkbox" name="hideCompletedShoppingItems" defaultChecked={account.preferences.hideCompletedShoppingItems} /> Hide completed shopping items by default</label>
-        <button className="primary-button" type="submit">Save preferences</button>
-      </form>
-      <form onSubmit={event => submit(event, "email")} className="space-y-3">
-        <h3 className="font-semibold">Change email</h3>
-        <p className="text-sm text-slate-600">Current email: {account.email}. We’ll send confirmation to your new address. After confirming, sign in again with the new email.</p>
-        <label className="form-label" htmlFor="newEmail">New email</label><input id="newEmail" name="newEmail" className="form-input" type="email" required maxLength={254} autoComplete="email" />
-        <label className="form-label" htmlFor="emailPassword">Current password</label><input id="emailPassword" name="currentPassword" className="form-input" type="password" autoComplete="current-password" required />
-        <button className="primary-button" type="submit">Send confirmation email</button>
-      </form>
-      <div className="border-t border-slate-200 pt-5">
-        <h3 className="font-semibold text-red-800">Delete account</h3>
-        <p className="mt-2 text-sm text-slate-600">Permanently remove your account, preferences, favorites, meal plans, shopping lists and assistant conversations. This cannot be undone. Emails already delivered and system backups are not removed here.</p>
-        {!deleting ? <button type="button" className="danger-button mt-3" onClick={() => setDeleting(true)}>Delete my account</button>
-          : <form onSubmit={event => submit(event, "delete")} className="mt-4 space-y-3">
-            <label htmlFor="deletePassword" className="form-label">Current password</label><input id="deletePassword" name="currentPassword" type="password" className="form-input" required autoComplete="current-password" />
-            <label htmlFor="deleteConfirmation" className="form-label">Type DELETE to confirm</label><input id="deleteConfirmation" name="confirmation" className="form-input" required pattern="DELETE" autoComplete="off" />
-            <div className="flex gap-3"><button type="submit" className="danger-button">Permanently delete account</button><button type="button" className="secondary-button" onClick={() => setDeleting(false)}>Cancel</button></div>
-          </form>}
+  return (
+    <form onSubmit={submit} onInput={clearOnInput(errors.clearField)} className="space-y-3" noValidate>
+      <h3 className="font-semibold">Your name</h3>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <TextField label="First name" id="firstName" name="firstName" autoComplete="given-name" required maxLength={100} defaultValue={account.firstName} error={errors.fieldErrors.firstName} />
+        <TextField label="Last name" id="lastName" name="lastName" autoComplete="family-name" required maxLength={100} defaultValue={account.lastName} error={errors.fieldErrors.lastName} />
       </div>
-    </fieldset>
-    {busy && <p role="status" className="mt-3 text-sm">Saving…</p>}
-  </section>;
+      <FormError message={errors.formError} />
+      <Button type="submit" isLoading={isSaving} loadingText="Saving...">Save name</Button>
+    </form>
+  );
+}
+
+function PreferencesForm({ account, onChange }: Omit<AccountSettingsProps, "onDeleted">) {
+  const feedback = useFeedback();
+  const errors = useFormErrors(["defaultServings"] as const);
+  const [isSaving, setIsSaving] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const defaultServings = readField(form, "defaultServings").trim();
+    const isValid = errors.check(
+      { defaultServings },
+      {
+        defaultServings: [
+          (value) => (!value || (Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 50) ? null : "Use a whole number from 1 to 50, or leave it empty.")
+        ]
+      }
+    );
+
+    if (!isValid) return;
+
+    setIsSaving(true);
+
+    try {
+      const updated = await accountRequest<Account>("/preferences", "PUT", {
+        defaultServings: defaultServings ? Number(defaultServings) : null,
+        hideCompletedShoppingItems: new FormData(form).has("hideCompletedShoppingItems")
+      });
+      syncAccountSession(updated);
+      onChange(updated);
+      feedback.succeed("Preferences saved.");
+    } catch (error) {
+      errors.fail(error, "Your preferences could not be saved.");
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} onInput={clearOnInput(errors.clearField)} className="space-y-3" noValidate>
+      <h3 className="font-semibold">Meal and shopping preferences</h3>
+      <TextField
+        label="Default servings for recipes"
+        id="defaultServings"
+        name="defaultServings"
+        type="number"
+        min={1}
+        max={50}
+        defaultValue={account.preferences.defaultServings ?? ""}
+        placeholder="Use each recipe’s original servings"
+        hint="Leave blank to use the original recipe amount. Existing meal plans stay unchanged."
+        error={errors.fieldErrors.defaultServings}
+      />
+      <CheckboxField
+        label="Hide completed shopping items by default"
+        name="hideCompletedShoppingItems"
+        defaultChecked={account.preferences.hideCompletedShoppingItems}
+      />
+      <FormError message={errors.formError} />
+      <Button type="submit" isLoading={isSaving} loadingText="Saving...">Save preferences</Button>
+    </form>
+  );
+}
+
+function EmailForm({ account }: { account: Account }) {
+  const errors = useFormErrors(["newEmail", "currentPassword"] as const);
+  const [isSaving, setIsSaving] = useState(false);
+  const [sentMessage, setSentMessage] = useState<string | null>(null);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = { newEmail: readField(form, "newEmail").trim(), currentPassword: readField(form, "currentPassword") };
+    const isValid = errors.check(values, {
+      newEmail: [rules.required("Enter the new email address."), rules.email()],
+      currentPassword: [rules.required("Enter your current password.")]
+    });
+
+    if (!isValid) return;
+
+    setIsSaving(true);
+    setSentMessage(null);
+
+    try {
+      const result = await accountRequest<{ message: string }>("/email", "POST", values);
+      setSentMessage(result.message);
+      form.reset();
+    } catch (error) {
+      errors.fail(error, "The confirmation email could not be sent.");
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} onInput={clearOnInput(errors.clearField)} className="space-y-3" noValidate>
+      <h3 className="font-semibold">Change email</h3>
+      <p className="text-sm text-neutral-600">
+        Current email: {account.email}. We’ll send confirmation to your new address. After confirming, sign in again with the new email.
+      </p>
+      <TextField label="New email" id="newEmail" name="newEmail" type="email" required maxLength={254} autoComplete="email" error={errors.fieldErrors.newEmail} />
+      <TextField label="Current password" id="emailPassword" name="currentPassword" type="password" autoComplete="current-password" required error={errors.fieldErrors.currentPassword} />
+      {sentMessage && (
+        <Alert tone="success" title="Check your new inbox" onDismiss={() => setSentMessage(null)}>
+          {sentMessage}
+        </Alert>
+      )}
+      <FormError message={errors.formError} />
+      <Button type="submit" isLoading={isSaving} loadingText="Sending...">Send confirmation email</Button>
+    </form>
+  );
+}
+
+function DeleteAccount({ onDeleted }: { onDeleted: () => void }) {
+  const errors = useFormErrors(["currentPassword", "confirmation"] as const);
+  const [isOpen, setIsOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const values = { currentPassword: readField(event.currentTarget, "currentPassword"), confirmation: readField(event.currentTarget, "confirmation") };
+    const isValid = errors.check(values, {
+      currentPassword: [rules.required("Enter your current password.")],
+      confirmation: [(value) => (value === "DELETE" ? null : "Type DELETE in capital letters to confirm.")]
+    });
+
+    if (!isValid) return;
+
+    setIsDeleting(true);
+
+    try {
+      await accountRequest<{ message: string }>("", "DELETE", values);
+      clearAuthSession();
+      clearRedirectPath();
+      onDeleted();
+    } catch (error) {
+      errors.fail(error, "Your account could not be deleted.");
+      setIsDeleting(false);
+    }
+  }
+
+  return (
+    <div className="border-t border-neutral-200 pt-5">
+      <h3 className="font-semibold text-danger-800">Delete account</h3>
+      <p className="mt-2 text-sm text-neutral-600">
+        Permanently remove your account, preferences, favorites, meal plans, shopping lists and assistant conversations. This cannot be undone.
+        Emails already delivered and system backups are not removed here.
+      </p>
+      {!isOpen ? (
+        <Button variant="danger" className="mt-3" onClick={() => setIsOpen(true)}>Delete my account</Button>
+      ) : (
+        <form onSubmit={submit} onInput={clearOnInput(errors.clearField)} className="mt-4 space-y-3" noValidate>
+          <TextField label="Current password" id="deletePassword" name="currentPassword" type="password" required autoComplete="current-password" error={errors.fieldErrors.currentPassword} />
+          <TextField label="Type DELETE to confirm" id="deleteConfirmation" name="confirmation" required autoComplete="off" error={errors.fieldErrors.confirmation} />
+          <FormError message={errors.formError} />
+          <div className="flex flex-wrap gap-3">
+            <Button type="submit" variant="danger-solid" isLoading={isDeleting} loadingText="Deleting...">Permanently delete account</Button>
+            <Button variant="secondary" onClick={() => { setIsOpen(false); errors.reset(); }} disabled={isDeleting}>Cancel</Button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
 }

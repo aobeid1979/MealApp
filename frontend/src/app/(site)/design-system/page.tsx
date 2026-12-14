@@ -1,13 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { FormEvent, useState } from "react";
 import Alert from "@/components/ui/Alert";
 import Button, { ButtonLink } from "@/components/ui/Button";
 import Card, { CardHeader } from "@/components/ui/Card";
 import { useConfirm } from "@/components/ui/ConfirmProvider";
 import Dialog from "@/components/ui/Dialog";
 import { CheckboxField, SelectField, TextareaField, TextField } from "@/components/ui/Field";
+import FormError from "@/components/ui/FormError";
+import { DataState } from "@/components/ui/States";
 import { useToast } from "@/components/ui/ToastProvider";
+import { useFormErrors } from "@/lib/use-form-errors";
+import { rules } from "@/lib/validation";
 
 // A living style guide: every design token and UI component in one place. Not linked from the menu.
 
@@ -38,11 +42,32 @@ const spacing = [
   { size: "h-8 w-8", label: "8 · 32px", use: "Between page sections" }
 ];
 
+type DemoState = "loading" | "error" | "empty" | "content";
+
 export default function DesignSystemPage() {
   const toast = useToast();
   const confirm = useConfirm();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [demoState, setDemoState] = useState<DemoState>("loading");
+  const [demoEmail, setDemoEmail] = useState("");
+  const [demoServings, setDemoServings] = useState("");
+  const demoErrors = useFormErrors(["email", "servings"] as const);
+
+  function submitDemoForm(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const isValid = demoErrors.check(
+      { email: demoEmail, servings: demoServings },
+      {
+        email: [rules.required("Enter your email."), rules.email()],
+        servings: [rules.required("Servings is required."), rules.number(1, "Servings must be at least 1.")]
+      }
+    );
+
+    if (isValid) {
+      demoErrors.setFormError("The server said no (this is only a demo): form errors appear here, above the button.");
+    }
+  }
 
   function fakeSave() {
     setIsSaving(true);
@@ -210,6 +235,69 @@ export default function DesignSystemPage() {
           <Button variant="secondary" onClick={() => toast.error("The item could not be saved.")}>Show error toast</Button>
           <Button variant="secondary" onClick={() => toast.info("Your session ends in 5 minutes.")}>Show info toast</Button>
         </div>
+      </Card>
+
+      <Card>
+        <CardHeader
+          title="States"
+          description="Loading, error with Try again, empty, then the content. Every list and page uses DataState for this."
+        />
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Choose a state to show">
+          {(["loading", "error", "empty", "content"] as const).map((state) => (
+            <Button key={state} size="sm" variant={demoState === state ? "primary" : "secondary"} aria-pressed={demoState === state} onClick={() => setDemoState(state)}>
+              {state.charAt(0).toUpperCase() + state.slice(1)}
+            </Button>
+          ))}
+        </div>
+        <div className="mt-4">
+          <DataState
+            variant="inline"
+            isLoading={demoState === "loading"}
+            error={demoState === "error" ? "Unable to connect to the server. Please try again." : null}
+            onRetry={() => setDemoState("content")}
+            isEmpty={demoState === "empty"}
+            loadingLabel="Loading recipes..."
+            errorTitle="Recipes could not be loaded"
+            emptyTitle="No recipes yet"
+            emptyDescription="Recipes you save will appear here."
+            emptyAction={<ButtonLink href="/recipes">Browse recipes</ButtonLink>}
+          >
+            <p className="rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm text-neutral-700">The loaded content goes here.</p>
+          </DataState>
+        </div>
+      </Card>
+
+      <Card>
+        <CardHeader
+          title="Validation"
+          description="Press Save with empty or wrong values: each message appears under its field and focus moves to the first one."
+        />
+        <form className="grid gap-4 sm:grid-cols-2" onSubmit={submitDemoForm} noValidate>
+          <TextField
+            label="Email"
+            type="email"
+            value={demoEmail}
+            error={demoErrors.fieldErrors.email}
+            onChange={(event) => {
+              setDemoEmail(event.target.value);
+              demoErrors.clearField("email");
+            }}
+          />
+          <TextField
+            label="Servings"
+            type="number"
+            value={demoServings}
+            error={demoErrors.fieldErrors.servings}
+            onChange={(event) => {
+              setDemoServings(event.target.value);
+              demoErrors.clearField("servings");
+            }}
+          />
+          <div className="space-y-4 sm:col-span-2">
+            <FormError message={demoErrors.formError} />
+            <Button type="submit">Save</Button>
+          </div>
+        </form>
       </Card>
 
       <Card>

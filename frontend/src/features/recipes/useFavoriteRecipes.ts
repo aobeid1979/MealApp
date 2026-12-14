@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { getErrorMessage } from "@/lib/api/client";
 import { setRedirectPath } from "@/lib/auth";
+import { useFeedback } from "@/lib/use-feedback";
 import { useSession } from "@/lib/use-session";
 import { favoriteApi } from "./api";
 
@@ -12,8 +12,10 @@ const noFavorites = new Set<number>();
 /**
  * The signed-in user's favorite recipes and a toggle for them.
  * Signed-out users who press the toggle are sent to the login page and brought back afterwards.
+ * The result of each toggle is shown as a toast.
  */
-export function useFavoriteRecipes(onMessage: (text: string) => void) {
+export function useFavoriteRecipes() {
+  const feedback = useFeedback();
   const router = useRouter();
   const pathname = usePathname();
   const { status, session } = useSession();
@@ -37,14 +39,14 @@ export function useFavoriteRecipes(onMessage: (text: string) => void) {
       })
       .catch((error: unknown) => {
         if (isCurrent) {
-          onMessage(getErrorMessage(error, "Favorite recipes could not be loaded."));
+          feedback.fail(error, "Your favorites could not be loaded, so saved recipes are not marked.");
         }
       });
 
     return () => {
       isCurrent = false;
     };
-    // onMessage is a state setter from the caller; reloading only depends on who is signed in.
+    // Reloading only depends on who is signed in.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
@@ -72,14 +74,14 @@ export function useFavoriteRecipes(onMessage: (text: string) => void) {
 
           return next;
         });
-        onMessage(isFavorite ? "Recipe removed from favorites." : "Recipe saved.");
+        feedback.succeed(isFavorite ? "Removed from your favorites." : "Saved to your favorites.");
       } catch (error) {
-        onMessage(getErrorMessage(error, "Favorite status could not be updated."));
+        feedback.fail(error, "Your favorites could not be updated.");
       } finally {
         setPendingRecipeId(null);
       }
     },
-    [favoriteIds, onMessage, pathname, router, status]
+    [favoriteIds, feedback, pathname, router, status]
   );
 
   return {

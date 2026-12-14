@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Spinner } from "./icons";
+import Button from "./Button";
+import { ErrorIcon, Spinner } from "./icons";
 
 /** A grey placeholder block that pulses while content loads. */
 export function Skeleton({ className = "h-4 w-full" }: { className?: string }) {
@@ -64,4 +65,92 @@ export function EmptyState({ title, description, action, variant = "page" }: Emp
       </div>
     </div>
   );
+}
+
+type ErrorStateProps = {
+  /** What could not be done, for example "Recipes could not be loaded". */
+  title: ReactNode;
+  /** Why, usually the message from the server. */
+  message?: ReactNode;
+  /** Shows a "Try again" button. */
+  onRetry?: () => void;
+  isRetrying?: boolean;
+  variant?: "page" | "inline";
+};
+
+/** Shown instead of content that failed to load. Says what failed and offers to try again. */
+export function ErrorState({ title, message, onRetry, isRetrying = false, variant = "page" }: ErrorStateProps) {
+  return (
+    <div
+      role="alert"
+      className={`flex items-center justify-center rounded-xl border border-danger-200 bg-danger-50/60 text-center ${
+        variant === "page" ? "min-h-[30vh] p-8" : "p-6"
+      }`}
+    >
+      <div className="max-w-md">
+        <span className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-danger-100 text-danger-700">
+          <ErrorIcon />
+        </span>
+        <h2 className={`mt-3 ${variant === "page" ? "section-title" : "text-base font-semibold text-neutral-900"}`}>{title}</h2>
+        {message && <p className="text-muted mt-2">{message}</p>}
+        {onRetry && (
+          <div className="mt-5 flex justify-center">
+            <Button variant="secondary" onClick={onRetry} isLoading={isRetrying} loadingText="Trying again...">
+              Try again
+            </Button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+type DataStateProps = {
+  isLoading: boolean;
+  /** The load error message, or null. */
+  error?: string | null;
+  onRetry?: () => void;
+  isEmpty: boolean;
+  /** For example "Loading recipes...". */
+  loadingLabel: string;
+  /** For example "Recipes could not be loaded". */
+  errorTitle: ReactNode;
+  emptyTitle: ReactNode;
+  emptyDescription?: ReactNode;
+  emptyAction?: ReactNode;
+  /** "page": a whole page or main section. "inline": inside a card or panel. */
+  variant?: "page" | "inline";
+  children: ReactNode;
+};
+
+/**
+ * The one way to show loaded content: loading, then an error with "Try again", then an empty message,
+ * and only then the content itself.
+ */
+export function DataState({
+  isLoading,
+  error,
+  onRetry,
+  isEmpty,
+  loadingLabel,
+  errorTitle,
+  emptyTitle,
+  emptyDescription,
+  emptyAction,
+  variant = "page",
+  children
+}: DataStateProps) {
+  if (isLoading) {
+    return <LoadingState label={loadingLabel} variant={variant} />;
+  }
+
+  if (error) {
+    return <ErrorState title={errorTitle} message={error} onRetry={onRetry} variant={variant} />;
+  }
+
+  if (isEmpty) {
+    return <EmptyState title={emptyTitle} description={emptyDescription} action={emptyAction} variant={variant} />;
+  }
+
+  return <>{children}</>;
 }

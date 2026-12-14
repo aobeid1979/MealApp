@@ -1,11 +1,15 @@
 "use client";
 
 import { FormEvent, ReactNode, useState } from "react";
-import ListState from "@/components/ui/ListState";
+import Button from "@/components/ui/Button";
+import FormError from "@/components/ui/FormError";
+import { DataState } from "@/components/ui/States";
 import type { CrudApi, CrudNames } from "@/features/catalog/api";
 import { useAsyncList } from "@/lib/use-async-list";
-import type { useFeedback } from "@/lib/use-feedback";
-import FormField, { type FieldConfig } from "./FormField";
+import { useFeedback } from "@/lib/use-feedback";
+import { useFormErrors } from "@/lib/use-form-errors";
+import type { Schema } from "@/lib/validation";
+import FormField, { fieldRules, type FieldConfig } from "./FormField";
 
 export type FormValues = Record<string, string>;
 
@@ -27,7 +31,6 @@ type CrudSectionProps<T extends { id: number }, TInput> = {
   describeDeleteError?: (error: unknown) => string | null;
   onItemsChange?: (items: T[]) => void;
   onDeleted?: (id: number) => void;
-  feedback: ReturnType<typeof useFeedback>;
 };
 
 /** A create/update form and a list with Update and Delete buttons for one kind of item. */
@@ -43,9 +46,11 @@ export default function CrudSection<T extends { id: number }, TInput>({
   renderExtraActions,
   describeDeleteError,
   onItemsChange,
-  onDeleted,
-  feedback
+  onDeleted
 }: CrudSectionProps<T, TInput>) {
+  const feedback = useFeedback();
+  const fields = fieldRows.flat();
+  const errors = useFormErrors(fields.map((field) => field.name));
   const [form, setForm] = useState<FormValues>(emptyForm);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -55,7 +60,7 @@ export default function CrudSection<T extends { id: number }, TInput>({
       onItemsChange?.(items);
       return items;
     },
-    (error) => feedback.fail(error, `${names.plural} could not be loaded.`)
+    `${names.plural} could not be loaded.`
   );
   const lowerSingular = names.singular.charAt(0).toLowerCase() + names.singular.slice(1);
   const lowerPlural = names.plural.charAt(0).toLowerCase() + names.plural.slice(1);
@@ -63,17 +68,24 @@ export default function CrudSection<T extends { id: number }, TInput>({
   function resetForm() {
     setEditingId(null);
     setForm(emptyForm);
+    errors.reset();
   }
 
   function startEditing(item: T) {
-    feedback.clear();
+    errors.reset();
     setEditingId(item.id);
     setForm(toForm(item));
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    feedback.clear();
+
+    const schema: Schema<string> = Object.fromEntries(fields.map((field) => [field.name, fieldRules(field)]));
+
+    if (!errors.check(form, schema)) {
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
@@ -85,22 +97,20 @@ export default function CrudSection<T extends { id: number }, TInput>({
         await api.create(toInput(form));
       }
 
-      feedback.succeed(`${names.singular} ${isEditing ? "updated" : "created"} successfully.`);
+      feedback.succeed(`${names.singular} ${isEditing ? "updated" : "created"}.`);
       resetForm();
       await list.reload();
     } catch (error) {
-      feedback.fail(error, `${names.singular} could not be saved.`);
+      errors.fail(error, `${names.singular} could not be saved.`);
     } finally {
       setIsSubmitting(false);
     }
   }
 
   async function handleDelete(id: number) {
-    feedback.clear();
-
     try {
       await api.remove(id);
-      feedback.succeed(`${names.singular} deleted successfully.`);
+      feedback.succeed(`${names.singular} deleted.`);
 
       if (editingId === id) {
         resetForm();
@@ -121,7 +131,7 @@ export default function CrudSection<T extends { id: number }, TInput>({
       <section className="app-card p-6">
         <h2 className="text-xl font-semibold tracking-normal">{actionTitle}</h2>
 
-        <form className="mt-5 space-y-4" onSubmit={handleSubmit}>
+        <form className="mt-5 space-y-4" onSubmit={handleSubmit} noValidate>
           {fieldRows.map((row) => (
             <div
               key={row.map((field) => field.name).join("-")}
@@ -133,21 +143,27 @@ export default function CrudSection<T extends { id: number }, TInput>({
                   id={`${idPrefix}-${field.name}`}
                   field={field}
                   value={form[field.name] ?? ""}
-                  onChange={(value) => setForm((current) => ({ ...current, [field.name]: value }))}
+                  error={errors.fieldErrors[field.name]}
+                  onChange={(value) => {
+                    setForm((current) => ({ ...current, [field.name]: value }));
+                    errors.clearField(field.name);
+                  }}
                 />
               ))}
             </div>
           ))}
 
+          <FormError message={errors.formError} />
+
           <div className="flex flex-wrap gap-3">
-            <button type="submit" disabled={isSubmitting} className="primary-button">
-              {isSubmitting ? "Saving..." : actionTitle}
-            </button>
+            <Button type="submit" isLoading={isSubmitting} loadingText="Saving...">
+              {actionTitle}
+            </Button>
 
             {editingId !== null && (
-              <button type="button" onClick={resetForm} className="secondary-button">
+              <Button variant="secondary" onClick={resetForm}>
                 Cancel
-              </button>
+              </Button>
             )}
           </div>
         </form>
@@ -156,11 +172,17 @@ export default function CrudSection<T extends { id: number }, TInput>({
       <section className="app-card p-6">
         <h2 className="text-xl font-semibold tracking-normal">{names.plural}</h2>
 
-        <ListState
+        <div className="mt-5">
+        <DataState
+          variant="inline"
           isLoading={list.isLoading}
+          error={list.error}
+          onRetry={() => void list.reload()}
           isEmpty={list.items.length === 0}
-          loadingText={`Loading ${lowerPlural}...`}
-          emptyText={`No ${lowerPlural} found.`}
+          loadingLabel={`Loading ${lowerPlural}...`}
+          errorTitle={`${names.plural} could not be loaded`}
+          emptyTitle={`No ${lowerPlural} yet`}
+          emptyDescription={`Use the form to create the first ${lowerSingular}.`}
         >
           <div className="admin-list-scroll">
             {list.items.map((item) => (
@@ -191,7 +213,8 @@ export default function CrudSection<T extends { id: number }, TInput>({
               </article>
             ))}
           </div>
-        </ListState>
+        </DataState>
+        </div>
       </section>
     </div>
   );

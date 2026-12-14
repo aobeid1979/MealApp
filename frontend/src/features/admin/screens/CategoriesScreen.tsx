@@ -2,7 +2,6 @@
 
 import { ApiError } from "@/lib/api/client";
 import type { Category, IngredientCategory } from "@/lib/api/types";
-import { useFeedback } from "@/lib/use-feedback";
 import {
   categoryApi,
   categoryNames,
@@ -40,14 +39,11 @@ function describeCategoryDeleteError(error: unknown) {
 }
 
 export default function CategoriesScreen() {
-  const feedback = useFeedback();
-
   return (
     <section className="page-section">
       <ScreenHeading
         title="Categories"
         description="Recipe categories group recipes; ingredient categories group the shopping list."
-        feedback={feedback}
       />
 
       <CrudSection<Category, CategoryInput>
@@ -60,7 +56,6 @@ export default function CategoriesScreen() {
         toInput={toInput}
         renderDetails={(category) => <ItemText title={category.name} description={category.description} />}
         describeDeleteError={describeCategoryDeleteError}
-        feedback={feedback}
       />
 
       <CrudSection<IngredientCategory, CategoryInput>
@@ -72,7 +67,6 @@ export default function CategoriesScreen() {
         toForm={toForm}
         toInput={toInput}
         renderDetails={(category) => <ItemText title={category.name} description={category.description} />}
-        feedback={feedback}
       />
     </section>
   );

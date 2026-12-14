@@ -193,7 +193,7 @@
   /* ---------- Admin lists ---------- */
 
   .admin-list-scroll {
-    @apply mt-5 max-h-[28rem] space-y-3 overflow-y-auto rounded-lg border border-neutral-200 bg-neutral-50 p-3 pr-2;
+    @apply max-h-[28rem] space-y-3 overflow-y-auto rounded-lg border border-neutral-200 bg-neutral-50 p-3 pr-2;
   }
 
   .admin-list-item {

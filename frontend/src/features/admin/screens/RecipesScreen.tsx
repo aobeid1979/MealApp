@@ -3,22 +3,21 @@
 import { useMemo, useState } from "react";
 import type { Recipe } from "@/lib/api/types";
 import { useAsyncList } from "@/lib/use-async-list";
-import { useFeedback } from "@/lib/use-feedback";
 import { categoryApi, ingredientApi, unitApi } from "@/features/catalog/api";
 import { recipeApi, recipeNames, type RecipeInput } from "@/features/recipes/api";
 import CrudSection from "../components/CrudSection";
 import type { FieldConfig } from "../components/FormField";
 import ItemText from "../components/ItemText";
+import LookupWarning from "../components/LookupWarning";
 import RecipeIngredientsPanel from "../components/RecipeIngredientsPanel";
 import RecipeStepsPanel from "../components/RecipeStepsPanel";
 import RecipeToolsPanel from "../components/RecipeToolsPanel";
 import ScreenHeading from "../components/ScreenHeading";
 
 export default function RecipesScreen() {
-  const feedback = useFeedback();
-  const categories = useAsyncList(categoryApi.list, (error) => feedback.fail(error, "Categories could not be loaded."));
-  const ingredients = useAsyncList(ingredientApi.list, (error) => feedback.fail(error, "Ingredients could not be loaded."));
-  const units = useAsyncList(unitApi.list, (error) => feedback.fail(error, "Units could not be loaded."));
+  const categories = useAsyncList(categoryApi.list, "Categories could not be loaded.");
+  const ingredients = useAsyncList(ingredientApi.list, "Ingredients could not be loaded.");
+  const units = useAsyncList(unitApi.list, "Units could not be loaded.");
   const [ingredientsRecipe, setIngredientsRecipe] = useState<Recipe | null>(null);
   const [stepsRecipe, setStepsRecipe] = useState<Recipe | null>(null);
   const [toolsRecipe, setToolsRecipe] = useState<Recipe | null>(null);
@@ -55,7 +54,6 @@ export default function RecipesScreen() {
   }
 
   function choose(select: (recipe: Recipe) => void, recipe: Recipe) {
-    feedback.clear();
     select(recipe);
   }
 
@@ -64,7 +62,14 @@ export default function RecipesScreen() {
       <ScreenHeading
         title="Recipes"
         description="Create recipes, then add their ingredients, steps and tools."
-        feedback={feedback}
+      />
+
+      <LookupWarning
+        lookups={[
+          { label: "Categories", ...categories },
+          { label: "Ingredients", ...ingredients },
+          { label: "Units", ...units }
+        ]}
       />
 
       <CrudSection<Recipe, RecipeInput>
@@ -114,12 +119,11 @@ export default function RecipesScreen() {
           </>
         )}
         onDeleted={forgetRecipe}
-        feedback={feedback}
       />
 
-      <RecipeIngredientsPanel recipe={ingredientsRecipe} ingredients={ingredients.items} units={units.items} feedback={feedback} />
-      <RecipeStepsPanel recipe={stepsRecipe} feedback={feedback} />
-      <RecipeToolsPanel recipe={toolsRecipe} feedback={feedback} />
+      <RecipeIngredientsPanel recipe={ingredientsRecipe} ingredients={ingredients.items} units={units.items} />
+      <RecipeStepsPanel recipe={stepsRecipe} />
+      <RecipeToolsPanel recipe={toolsRecipe} />
     </section>
   );
 }
