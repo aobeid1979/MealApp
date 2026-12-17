@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import Button from "@/components/ui/Button";
+import { useConfirm } from "@/components/ui/ConfirmProvider";
 import FormError from "@/components/ui/FormError";
 import { DataState } from "@/components/ui/States";
 import type { Ingredient, Recipe, Unit } from "@/lib/api/types";
@@ -47,6 +48,8 @@ function RecipeIngredientsEditor({
   const [quantity, setQuantity] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const feedback = useFeedback();
+  const confirm = useConfirm();
+  const [deletingId, setDeletingId] = useState<number | null>(null);
   const errors = useFormErrors(["ingredientId", "unitId", "quantity"] as const);
   const list = useAsyncList(
     () => recipeIngredientApi.list(recipe.id),
@@ -89,7 +92,19 @@ function RecipeIngredientsEditor({
     }
   }
 
-  async function handleDelete(recipeIngredientId: number) {
+  async function handleDelete(recipeIngredientId: number, name: string) {
+    const confirmed = await confirm({
+      title: `Remove ${name} from “${recipe.title}”?`,
+      message: "This cannot be undone.",
+      confirmLabel: "Remove",
+      tone: "danger"
+    });
+
+    if (!confirmed) {
+      return;
+    }
+
+    setDeletingId(recipeIngredientId);
 
     try {
       await recipeIngredientApi.remove(recipe.id, recipeIngredientId);
@@ -97,6 +112,8 @@ function RecipeIngredientsEditor({
       await list.reload();
     } catch (error) {
       feedback.fail(error, "Recipe ingredient could not be deleted.");
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -150,9 +167,17 @@ function RecipeIngredientsEditor({
                   </p>
                 </div>
 
-                <button type="button" onClick={() => handleDelete(recipeIngredient.id)} className="danger-button w-fit px-3 py-1 text-xs">
+                <Button
+                  variant="danger"
+                  size="sm"
+                  className="w-fit"
+                  onClick={() => handleDelete(recipeIngredient.id, `“${recipeIngredient.ingredientName ?? "this ingredient"}”`)}
+                  isLoading={deletingId === recipeIngredient.id}
+                  loadingText="Deleting..."
+                  aria-label={`Delete ${recipeIngredient.ingredientName ?? "ingredient"}`}
+                >
                   Delete
-                </button>
+                </Button>
               </div>
             </article>
           ))}

@@ -75,6 +75,8 @@ export default function RecipesScreen() {
       <CrudSection<Recipe, RecipeInput>
         idPrefix="recipe"
         names={recipeNames}
+        getName={(recipe) => recipe.title}
+        deleteWarning="Its ingredients, steps and tools are deleted too, and it disappears from every user’s meal plans and favorites. This cannot be undone."
         api={recipeApi}
         fieldRows={fields}
         emptyForm={{

@@ -41,17 +41,23 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   return (
     <ConfirmContext.Provider value={confirm}>
       {children}
+      {/* Focus starts on Cancel for a dangerous action, so pressing Enter never deletes by accident. */}
       <Dialog
+        role="alertdialog"
         open={options !== null}
         onClose={() => answer(false)}
         title={options?.title ?? ""}
         description={options?.message}
         footer={
           <>
-            <Button variant="secondary" onClick={() => answer(false)}>
+            <Button variant="secondary" onClick={() => answer(false)} data-autofocus={options?.tone === "danger" ? true : undefined}>
               {options?.cancelLabel ?? "Cancel"}
             </Button>
-            <Button variant={options?.tone === "danger" ? "danger-solid" : "primary"} onClick={() => answer(true)}>
+            <Button
+              variant={options?.tone === "danger" ? "danger-solid" : "primary"}
+              onClick={() => answer(true)}
+              data-autofocus={options?.tone === "danger" ? undefined : true}
+            >
               {options?.confirmLabel ?? "Confirm"}
             </Button>
           </>

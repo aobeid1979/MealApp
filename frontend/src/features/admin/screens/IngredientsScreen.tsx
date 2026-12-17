@@ -44,6 +44,8 @@ export default function IngredientsScreen() {
       <CrudSection<Ingredient, IngredientInput>
         idPrefix="ingredient"
         names={ingredientNames}
+        getName={(ingredient) => ingredient.name}
+        deleteWarning="It is also removed from every recipe that uses it. This cannot be undone."
         api={ingredientApi}
         fieldRows={fields}
         emptyForm={{ name: "", ingredientCategoryId: "", description: "", imageUrl: "" }}

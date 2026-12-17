@@ -49,6 +49,7 @@ export default function CategoriesScreen() {
       <CrudSection<Category, CategoryInput>
         idPrefix="category"
         names={categoryNames}
+        getName={(category) => category.name}
         api={categoryApi}
         fieldRows={fields}
         emptyForm={emptyForm}
@@ -61,6 +62,7 @@ export default function CategoriesScreen() {
       <CrudSection<IngredientCategory, CategoryInput>
         idPrefix="ingredient-category"
         names={ingredientCategoryNames}
+        getName={(category) => category.name}
         api={ingredientCategoryApi}
         fieldRows={fields}
         emptyForm={emptyForm}

@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import Button from "@/components/ui/Button";
+import { useConfirm } from "@/components/ui/ConfirmProvider";
 import FormError from "@/components/ui/FormError";
 import { DataState } from "@/components/ui/States";
 import type { Recipe, RecipeStep } from "@/lib/api/types";
@@ -38,6 +39,8 @@ function RecipeStepsEditor({ recipe }: { recipe: Recipe }) {
   const [instruction, setInstruction] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const feedback = useFeedback();
+  const confirm = useConfirm();
+  const [deletingId, setDeletingId] = useState<number | null>(null);
   const errors = useFormErrors(["stepNumber", "instruction"] as const);
   const list = useAsyncList(
     () => recipeStepApi.list(recipe.id),
@@ -88,7 +91,19 @@ function RecipeStepsEditor({ recipe }: { recipe: Recipe }) {
     }
   }
 
-  async function handleDelete(stepId: number) {
+  async function handleDelete(stepId: number, name: string) {
+    const confirmed = await confirm({
+      title: `Remove ${name} from “${recipe.title}”?`,
+      message: "This cannot be undone.",
+      confirmLabel: "Remove",
+      tone: "danger"
+    });
+
+    if (!confirmed) {
+      return;
+    }
+
+    setDeletingId(stepId);
 
     try {
       await recipeStepApi.remove(recipe.id, stepId);
@@ -101,6 +116,8 @@ function RecipeStepsEditor({ recipe }: { recipe: Recipe }) {
       await list.reload();
     } catch (error) {
       feedback.fail(error, "Recipe step could not be deleted.");
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -144,8 +161,8 @@ function RecipeStepsEditor({ recipe }: { recipe: Recipe }) {
                 </div>
 
                 <div className="flex gap-2">
-                  <button type="button" onClick={() => startEditing(step)} className="secondary-button px-3 py-1 text-xs">Update</button>
-                  <button type="button" onClick={() => handleDelete(step.id)} className="danger-button px-3 py-1 text-xs">Delete</button>
+                  <Button variant="secondary" size="sm" onClick={() => startEditing(step)} aria-label={`Update step ${step.stepNumber}`}>Update</Button>
+                  <Button variant="danger" size="sm" onClick={() => handleDelete(step.id, `step ${step.stepNumber}`)} isLoading={deletingId === step.id} loadingText="Deleting..." aria-label={`Delete step ${step.stepNumber}`}>Delete</Button>
                 </div>
               </div>
             </article>

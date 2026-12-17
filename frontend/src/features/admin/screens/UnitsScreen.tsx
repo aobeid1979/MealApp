@@ -14,6 +14,7 @@ export default function UnitsScreen() {
       <CrudSection<Unit, UnitInput>
         idPrefix="unit"
         names={unitNames}
+        getName={(unit) => unit.name}
         api={unitApi}
         fieldRows={[
           [{ name: "name", label: "Name", required: true }],

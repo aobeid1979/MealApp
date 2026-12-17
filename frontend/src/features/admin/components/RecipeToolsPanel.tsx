@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import Button from "@/components/ui/Button";
+import { useConfirm } from "@/components/ui/ConfirmProvider";
 import FormError from "@/components/ui/FormError";
 import { DataState } from "@/components/ui/States";
 import type { Recipe, RecipeTool } from "@/lib/api/types";
@@ -37,6 +38,8 @@ function RecipeToolsEditor({ recipe }: { recipe: Recipe }) {
   const [toolName, setToolName] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const feedback = useFeedback();
+  const confirm = useConfirm();
+  const [deletingId, setDeletingId] = useState<number | null>(null);
   const errors = useFormErrors(["name"] as const);
   const list = useAsyncList(
     () => recipeToolApi.list(recipe.id),
@@ -77,7 +80,19 @@ function RecipeToolsEditor({ recipe }: { recipe: Recipe }) {
     }
   }
 
-  async function handleDelete(toolId: number) {
+  async function handleDelete(toolId: number, name: string) {
+    const confirmed = await confirm({
+      title: `Remove ${name} from “${recipe.title}”?`,
+      message: "This cannot be undone.",
+      confirmLabel: "Remove",
+      tone: "danger"
+    });
+
+    if (!confirmed) {
+      return;
+    }
+
+    setDeletingId(toolId);
 
     try {
       await recipeToolApi.remove(recipe.id, toolId);
@@ -90,6 +105,8 @@ function RecipeToolsEditor({ recipe }: { recipe: Recipe }) {
       await list.reload();
     } catch (error) {
       feedback.fail(error, "Recipe tool could not be deleted.");
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -128,8 +145,8 @@ function RecipeToolsEditor({ recipe }: { recipe: Recipe }) {
                 <h3 className="font-semibold text-slate-950">{tool.name}</h3>
 
                 <div className="flex gap-2">
-                  <button type="button" onClick={() => startEditing(tool)} className="secondary-button px-3 py-1 text-xs">Update</button>
-                  <button type="button" onClick={() => handleDelete(tool.id)} className="danger-button px-3 py-1 text-xs">Delete</button>
+                  <Button variant="secondary" size="sm" onClick={() => startEditing(tool)} aria-label={`Update tool ${tool.name}`}>Update</Button>
+                  <Button variant="danger" size="sm" onClick={() => handleDelete(tool.id, `the tool “${tool.name}”`)} isLoading={deletingId === tool.id} loadingText="Deleting..." aria-label={`Delete tool ${tool.name}`}>Delete</Button>
                 </div>
               </div>
             </article>

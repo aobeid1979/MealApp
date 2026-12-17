@@ -9,6 +9,7 @@ import Button, { ButtonLink } from "@/components/ui/Button";
 import PageHeader from "@/components/ui/PageHeader";
 import { DataState } from "@/components/ui/States";
 import { useFeedback } from "@/lib/use-feedback";
+import { useConfirm } from "@/components/ui/ConfirmProvider";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -27,6 +28,7 @@ function PendingActions() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [result, setResult] = useState<PendingAction | null>(null);
   const feedback = useFeedback();
+  const confirm = useConfirm();
 
   const describeError = useCallback((caught: unknown) => {
     if (caught instanceof AgentApiError && caught.status === 401) {
@@ -61,6 +63,20 @@ function PendingActions() {
     void load(controller.signal);
     return () => controller.abort();
   }, [load]);
+
+  // Rejecting cannot be undone, so it asks first. Approving publishes a recipe that can still be edited or deleted.
+  async function confirmReject(action: PendingAction) {
+    const confirmed = await confirm({
+      title: `Reject “${action.payload.name}”?`,
+      message: "The proposed recipe will not be published, and this proposal cannot be approved later.",
+      confirmLabel: "Reject proposal",
+      tone: "danger"
+    });
+
+    if (confirmed) {
+      await decide(action.actionId, "reject");
+    }
+  }
 
   async function decide(id: string, decision: "approve" | "reject") {
     if (locks.current.has(id)) return;
@@ -124,7 +140,7 @@ function PendingActions() {
       <div><h3 className="font-semibold">Steps</h3><ol className="mt-2 space-y-2 text-sm">{[...action.payload.steps].sort((a, b) => a.stepNumber - b.stepNumber).map((step, i) => <li key={i} className="whitespace-pre-wrap break-words">{step.stepNumber}. {step.instruction}</li>)}</ol></div>
       <div className="flex flex-wrap gap-3">
         <Button isLoading={busyIds.includes(action.actionId)} loadingText="Processing..." disabled={loading} onClick={() => void decide(action.actionId, "approve")}>Approve</Button>
-        <Button variant="danger" disabled={busyIds.includes(action.actionId) || loading} onClick={() => void decide(action.actionId, "reject")}>Reject</Button>
+        <Button variant="danger" disabled={busyIds.includes(action.actionId) || loading} onClick={() => void confirmReject(action)}>Reject</Button>
       </div>
     </article>)}
     </div>

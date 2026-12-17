@@ -2,6 +2,7 @@
 
 import { FormEvent, ReactNode, useState } from "react";
 import Button from "@/components/ui/Button";
+import { useConfirm } from "@/components/ui/ConfirmProvider";
 import FormError from "@/components/ui/FormError";
 import { DataState } from "@/components/ui/States";
 import type { CrudApi, CrudNames } from "@/features/catalog/api";
@@ -23,6 +24,10 @@ type CrudSectionProps<T extends { id: number }, TInput> = {
   emptyForm: FormValues;
   toForm: (item: T) => FormValues;
   toInput: (form: FormValues) => TInput;
+  /** The item's name, used in button labels for screen readers and in the delete question. */
+  getName: (item: T) => string;
+  /** What else disappears when an item is deleted. Defaults to "This cannot be undone." */
+  deleteWarning?: string;
   /** The text shown for one item in the list. */
   renderDetails: (item: T) => ReactNode;
   /** More buttons for one item, next to Update and Delete. */
@@ -42,6 +47,8 @@ export default function CrudSection<T extends { id: number }, TInput>({
   emptyForm,
   toForm,
   toInput,
+  getName,
+  deleteWarning = "This cannot be undone.",
   renderDetails,
   renderExtraActions,
   describeDeleteError,
@@ -49,6 +56,8 @@ export default function CrudSection<T extends { id: number }, TInput>({
   onDeleted
 }: CrudSectionProps<T, TInput>) {
   const feedback = useFeedback();
+  const confirm = useConfirm();
+  const [deletingId, setDeletingId] = useState<number | null>(null);
   const fields = fieldRows.flat();
   const errors = useFormErrors(fields.map((field) => field.name));
   const [form, setForm] = useState<FormValues>(emptyForm);
@@ -107,7 +116,21 @@ export default function CrudSection<T extends { id: number }, TInput>({
     }
   }
 
-  async function handleDelete(id: number) {
+  async function handleDelete(item: T) {
+    const id = item.id;
+    const confirmed = await confirm({
+      title: `Delete the ${lowerSingular} “${getName(item)}”?`,
+      message: deleteWarning,
+      confirmLabel: `Delete ${lowerSingular}`,
+      tone: "danger"
+    });
+
+    if (!confirmed) {
+      return;
+    }
+
+    setDeletingId(id);
+
     try {
       await api.remove(id);
       feedback.succeed(`${names.singular} deleted.`);
@@ -121,6 +144,8 @@ export default function CrudSection<T extends { id: number }, TInput>({
     } catch (error) {
       const description = describeDeleteError?.(error);
       feedback.fail(description ? new Error(description) : error, `${names.singular} could not be deleted.`);
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -191,22 +216,24 @@ export default function CrudSection<T extends { id: number }, TInput>({
                   <div className="min-w-0">{renderDetails(item)}</div>
 
                   <div className="admin-list-actions">
-                    <button
-                      type="button"
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       onClick={() => startEditing(item)}
-                      className="secondary-button admin-list-button"
-                      aria-label={`Update ${lowerSingular}`}
+                      aria-label={`Update ${lowerSingular} ${getName(item)}`}
                     >
                       Update
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(item.id)}
-                      className="danger-button admin-list-button"
-                      aria-label={`Delete ${lowerSingular}`}
+                    </Button>
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      onClick={() => handleDelete(item)}
+                      isLoading={deletingId === item.id}
+                      loadingText="Deleting..."
+                      aria-label={`Delete ${lowerSingular} ${getName(item)}`}
                     >
                       Delete
-                    </button>
+                    </Button>
                     {renderExtraActions?.(item)}
                   </div>
                 </div>
