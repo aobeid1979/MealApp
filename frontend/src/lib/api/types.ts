@@ -39,6 +39,16 @@ export type Recipe = {
   categoryName: string | null;
 };
 
+/** One page of recipes from GET /api/recipe/browse. */
+export type RecipePage = {
+  items: Recipe[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+  sort: "title" | "quickest" | "newest";
+};
+
 /** One ingredient row of a recipe, as managed on the admin screen. */
 export type RecipeIngredient = {
   id: number;

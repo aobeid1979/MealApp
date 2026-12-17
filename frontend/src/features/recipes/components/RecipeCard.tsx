@@ -1,6 +1,7 @@
 import type { Recipe } from "@/lib/api/types";
 import Button, { ButtonLink } from "@/components/ui/Button";
 import { hasUsableImage } from "../image";
+import { formatMinutes } from "../format";
 
 type RecipeCardProps = {
   recipe: Recipe;
@@ -44,8 +45,9 @@ export default function RecipeCard({ recipe, headingLevel: Heading = "h3", favor
             <dd>{recipe.servings}</dd>
           </div>
           <div>
-            <dt className="text-caption font-semibold uppercase tracking-wide">Prep time</dt>
-            <dd>{recipe.preparationTimeMinutes} min</dd>
+            {/* Preparation + cooking, the same time the recipe filter uses. */}
+            <dt className="text-caption font-semibold uppercase tracking-wide">Total time</dt>
+            <dd>{formatMinutes(recipe.preparationTimeMinutes + recipe.cookingTimeMinutes)}</dd>
           </div>
         </dl>
 

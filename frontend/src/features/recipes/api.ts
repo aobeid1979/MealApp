@@ -1,9 +1,11 @@
 import { apiRequest } from "@/lib/api/client";
 import { createCrudApi, type CrudNames } from "@/features/catalog/api";
+import type { BrowseFilters } from "./browse-params";
 import type {
   FavoriteRecipe,
   Recipe,
   RecipeDetails,
+  RecipePage,
   RecipeIngredient,
   RecipeStep,
   RecipeTool
@@ -18,6 +20,19 @@ export type RecipeInput = {
   servings: number;
   categoryId: number;
 };
+
+/** One page of recipes for the browse page; see browse-params.ts for the filters. */
+export function browseRecipes(filters: BrowseFilters, pageSize = 12, signal?: AbortSignal) {
+  const params = new URLSearchParams({ page: String(filters.page), pageSize: String(pageSize), sort: filters.sort });
+  if (filters.search) params.set("search", filters.search);
+  if (filters.categoryId) params.set("categoryId", String(filters.categoryId));
+  if (filters.maxTotalMinutes) params.set("maxTotalMinutes", String(filters.maxTotalMinutes));
+
+  return apiRequest<RecipePage>(`/api/recipe/browse?${params}`, {
+    signal,
+    fallbackError: "The recipes could not be loaded."
+  });
+}
 
 export const recipeNames: CrudNames = { singular: "Recipe", plural: "Recipes" };
 export const recipeApi = createCrudApi<Recipe, RecipeInput>("/api/recipe", recipeNames);

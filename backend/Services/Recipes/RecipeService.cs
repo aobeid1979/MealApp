@@ -46,6 +46,57 @@ public class RecipeService(ApplicationDbContext context, RecipeReadService reads
     public Task<List<RecipeResponseDto>> SearchAsync(string? search, int? categoryId)
         => reads.Search(search, categoryId).Select(ToRecipeDto).ToListAsync();
 
+    public const int DefaultPageSize = 12;
+    public const int MaxPageSize = 48;
+
+    /// <summary>
+    /// One page of recipes for the browse page: search, category and a limit on total time
+    /// (preparation + cooking), sorted by title, by total time or newest first.
+    /// </summary>
+    public async Task<RecipePageResponseDto> BrowseAsync(RecipeBrowseOptions options, CancellationToken ct = default)
+    {
+        var query = reads.Search(options.Search, options.CategoryId);
+
+        if (options.MaxTotalMinutes is > 0)
+        {
+            var maxMinutes = options.MaxTotalMinutes.Value;
+            query = query.Where(recipe => recipe.PreparationTimeMinutes + recipe.CookingTimeMinutes <= maxMinutes);
+        }
+
+        var totalCount = await query.CountAsync(ct);
+        var pageSize = Math.Clamp(options.PageSize ?? DefaultPageSize, 1, MaxPageSize);
+        var totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize));
+        var page = Math.Clamp(options.Page ?? 1, 1, totalPages);
+        var sort = RecipeSortOrder.Normalize(options.Sort);
+
+        // The Id at the end keeps the order stable, so no recipe appears on two pages.
+        var ordered = sort switch
+        {
+            RecipeSortOrder.Quickest => query
+                .OrderBy(recipe => recipe.PreparationTimeMinutes + recipe.CookingTimeMinutes)
+                .ThenBy(recipe => recipe.Title)
+                .ThenBy(recipe => recipe.Id),
+            RecipeSortOrder.Newest => query.OrderByDescending(recipe => recipe.Id),
+            _ => query.OrderBy(recipe => recipe.Title).ThenBy(recipe => recipe.Id)
+        };
+
+        var items = await ordered
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(ToRecipeDto)
+            .ToListAsync(ct);
+
+        return new RecipePageResponseDto
+        {
+            Items = items,
+            Page = page,
+            PageSize = pageSize,
+            TotalCount = totalCount,
+            TotalPages = totalPages,
+            Sort = sort
+        };
+    }
+
     public async Task<ServiceResult<RecipeResponseDto>> GetAsync(int id)
     {
         var recipe = await context.Recipes.Where(recipe => recipe.Id == id).Select(ToRecipeDto).FirstOrDefaultAsync();

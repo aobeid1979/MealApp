@@ -14,6 +14,21 @@ public class RecipeController(RecipeService recipes) : ApiControllerBase
     public async Task<IActionResult> GetAll([FromQuery] int? categoryId, [FromQuery] string? search)
         => Ok(await recipes.SearchAsync(search, categoryId));
 
+    /// <summary>
+    /// One page of recipes for browsing. sort: "title" (default), "quickest" or "newest".
+    /// maxTotalMinutes limits preparation + cooking time. Out-of-range values are corrected.
+    /// </summary>
+    [HttpGet("browse")]
+    public async Task<IActionResult> Browse(
+        [FromQuery] string? search,
+        [FromQuery] int? categoryId,
+        [FromQuery] int? maxTotalMinutes,
+        [FromQuery] string? sort,
+        [FromQuery] int? page,
+        [FromQuery] int? pageSize,
+        CancellationToken ct)
+        => Ok(await recipes.BrowseAsync(new RecipeBrowseOptions(search, categoryId, maxTotalMinutes, sort, page, pageSize), ct));
+
     [HttpGet("{id}")]
     public async Task<IActionResult> GetById(int id) => FromResult(await recipes.GetAsync(id));
 
