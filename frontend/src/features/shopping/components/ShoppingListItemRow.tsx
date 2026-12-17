@@ -72,7 +72,7 @@ export default function ShoppingListItemRow({ item, units, onToggle, onUpdate, o
             type="checkbox"
             checked={item.isChecked}
             onChange={() => onToggle(item.id)}
-            className="h-5 w-5 rounded border-slate-300 text-emerald-700"
+            className="h-5 w-5 rounded border-slate-300 accent-brand-700"
           />
           <span className={item.isChecked ? "font-medium text-slate-500 line-through" : "font-medium text-slate-800"}>
             {getItemName(item)}

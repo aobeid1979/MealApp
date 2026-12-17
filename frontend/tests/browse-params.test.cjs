@@ -60,3 +60,22 @@ test("cooking times read naturally", () => {
   assert.equal(formatMinutes(80), "1 h 20 min");
   assert.equal(formatMinutes(0), "0 min");
 });
+
+test("ingredient amounts lose floating-point noise", () => {
+  const { formatQuantity } = loadSource("features/recipes/format.ts");
+  assert.equal(formatQuantity(3), "3");
+  assert.equal(formatQuantity(1.5), "1.5");
+  assert.equal(formatQuantity(1.4999999), "1.5");
+  assert.equal(formatQuantity(0.3333333), "0.33");
+  assert.equal(formatQuantity(133.3333), "133.3");
+  assert.equal(formatQuantity(Number.NaN), "");
+});
+
+test("servings from a shared link must be a whole number from 1 to 50", () => {
+  const { servingsFromQuery } = loadSource("features/recipes/format.ts");
+  assert.equal(servingsFromQuery("?servings=6"), 6);
+  assert.equal(servingsFromQuery("?servings=0"), null);
+  assert.equal(servingsFromQuery("?servings=51"), null);
+  assert.equal(servingsFromQuery("?servings=2.5"), null);
+  assert.equal(servingsFromQuery(""), null);
+});

@@ -20,7 +20,7 @@ export default function SiteFooter() {
   const accountAndHelp: NavLink[] = [...accountLinks, { href: "/support", label: "Support" }];
 
   return (
-    <footer className="border-t border-neutral-200 bg-white">
+    <footer className="print:hidden border-t border-neutral-200 bg-white">
       <div className="mx-auto grid max-w-6xl grid-cols-2 gap-8 px-4 py-10 sm:px-6 lg:grid-cols-[2fr_1fr_1fr_1fr] lg:px-8">
         <div className="col-span-2 max-w-xs lg:col-span-1">
           <Link href="/" className="flex items-center gap-2 text-lg font-bold tracking-tight text-neutral-950">

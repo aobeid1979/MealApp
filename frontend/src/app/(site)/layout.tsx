@@ -8,11 +8,11 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
   return (
     // A column that fills the window, so the footer stays at the bottom even on short pages.
     <div className="flex min-h-screen flex-col">
-      <a href="#main-content" className="skip-link">
+      <a href="#main-content" className="skip-link print:hidden">
         Skip to main content
       </a>
       <Header />
-      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 lg:px-8 lg:py-12">{children}</main>
+      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 lg:px-8 lg:py-12 print:max-w-none print:p-0">{children}</main>
       <SiteFooter />
     </div>
   );

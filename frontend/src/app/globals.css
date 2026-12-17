@@ -147,7 +147,7 @@
   }
 
   .form-checkbox {
-    @apply h-4 w-4 rounded border-neutral-300 text-brand-700 focus:ring-brand-500;
+    @apply h-4 w-4 rounded border-neutral-300 text-brand-700 accent-brand-700 focus:ring-brand-500;
   }
 
   /* ---------- Notifications ---------- */
@@ -204,11 +204,21 @@
   /* ---------- Dialog (native <dialog>) ---------- */
 
   .dialog {
-    @apply m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-neutral-200 bg-white p-0 text-neutral-900 shadow-overlay;
+    /* !m-auto: a dialog inside a "space-y" section must not get its spacing margin. */
+    @apply !m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-neutral-200 bg-white p-0 text-neutral-900 shadow-overlay;
   }
 
   .dialog::backdrop {
     @apply bg-neutral-950/40 backdrop-blur-[2px];
+  }
+
+  /* Cooking mode fills the whole screen. */
+  .cooking-mode {
+    @apply !m-0 h-[100dvh] max-h-none w-screen max-w-none border-0 bg-white p-0 text-neutral-900;
+  }
+
+  .cooking-mode::backdrop {
+    @apply bg-white;
   }
 
   /* ---------- Admin lists ---------- */
@@ -258,5 +268,29 @@
     display: inline-flex;
     align-items: center;
     min-height: 2.75rem;
+  }
+}
+
+/* ---------- Printing ----------
+   Menus, footers and buttons stay off paper (they carry the print:hidden class);
+   what is printed uses plain black text on white. */
+@media print {
+  @page {
+    margin: 1.5cm;
+  }
+
+  html,
+  body {
+    background: white !important;
+    color: black;
+  }
+
+  .app-card {
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+
+  a {
+    text-decoration: none;
   }
 }
