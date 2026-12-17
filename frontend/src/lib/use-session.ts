@@ -49,7 +49,7 @@ function subscribe(onChange: () => void) {
 
     if (token) {
       expiryTimer = window.setTimeout(() => {
-        clearAuthSession();
+        clearAuthSession("expired");
         onChange();
       }, getTokenTimeRemaining(token));
     }

@@ -3,9 +3,8 @@
 import Link from "next/link";
 import PageHeader from "@/components/ui/PageHeader";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useConfirm } from "@/components/ui/ConfirmProvider";
-import { clearAuthSession, getRole, getValidToken, setRedirectPath } from "@/lib/auth";
+import { clearAuthSession, getRole, getValidToken } from "@/lib/auth";
 import { createTurnRequestId } from "@/lib/agent-request";
 import {
   AgentApiError, ChatReply, ConversationDetails, ConversationList, ConversationSummary,
@@ -19,7 +18,6 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL;
 type Attempt = { conversationId: string; requestId: string; message: string };
 
 export default function AgentConversations() {
-  const router = useRouter();
   const confirm = useConfirm();
   const [list, setList] = useState<ConversationList>({ items: [], page: 1, hasMore: false });
   const [details, setDetails] = useState<ConversationDetails | null>(null);
@@ -50,13 +48,13 @@ export default function AgentConversations() {
   const showError = useCallback((caught: unknown) => {
     if (lifetime.current?.signal.aborted) return;
     if (caught instanceof AgentApiError && caught.status === 401) {
-      clearAuthSession(); setRedirectPath("/assistant"); router.replace("/login");
+      clearAuthSession("expired"); // ProtectedPage then shows "Your session has ended".
       return;
     }
     setFailedTurn(caught instanceof AgentApiError && caught.failedTurn);
     setError(caught instanceof AgentApiError ? caught.message : !API_URL ? "The API URL is not configured."
       : "Unable to connect to the assistant. Retry the same message to check its status.");
-  }, [router]);
+  }, []);
 
   const open = useCallback(async (id: string) => {
     const result = await request(`conversations/${id}`, isConversationDetails);

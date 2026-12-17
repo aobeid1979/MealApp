@@ -52,3 +52,43 @@ test("expired sessions trigger one privacy reset rather than retaining chat acce
   assert.equal(changes, 1);
   delete global.window;
 });
+
+test("an expired sign-in is remembered so pages can say the session ended, but a log out is not", () => {
+  global.window = new EventTarget();
+  global.sessionStorage = storage();
+  global.localStorage = storage();
+  const valid = token(Math.floor(Date.now() / 1000) + 300);
+  const session = { token: valid, name: "User", email: "user@example.com", role: "User" };
+
+  auth.saveAuthSession(session);
+  auth.clearAuthSession("expired");
+  assert.equal(auth.sessionHasExpired(), true);
+
+  auth.getValidToken(); // A later check with no session keeps the note.
+  auth.clearAuthSession();
+  assert.equal(auth.sessionHasExpired(), true);
+
+  auth.saveAuthSession(session); // Logging in again forgets it.
+  assert.equal(auth.sessionHasExpired(), false);
+
+  auth.clearAuthSession(); // A normal log out never shows "session ended".
+  assert.equal(auth.sessionHasExpired(), false);
+  delete global.window;
+});
+
+test("an expired token found in storage counts as an ended session, and the note can be dismissed", () => {
+  global.window = new EventTarget();
+  global.sessionStorage = storage();
+  global.localStorage = storage();
+  sessionStorage.setItem("token", token(Math.floor(Date.now() / 1000) - 60));
+  assert.equal(auth.sessionHasExpired(), true);
+
+  auth.clearSessionEndedNote();
+  assert.equal(auth.sessionHasExpired(), false);
+  assert.equal(sessionStorage.getItem("token"), null);
+
+  sessionStorage.setItem("token", token(Math.floor(Date.now() / 1000) - 60));
+  assert.equal(auth.getValidToken(), null); // Clearing an expired token marks it as expired.
+  assert.equal(auth.sessionHasExpired(), true);
+  delete global.window;
+});

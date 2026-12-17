@@ -136,7 +136,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     }
 
     if (response.status === 401 && token) {
-      clearAuthSession();
+      clearAuthSession("expired");
       throw new ApiError(SESSION_EXPIRED, 401);
     }
 

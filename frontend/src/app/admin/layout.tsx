@@ -8,7 +8,7 @@ import AdminShell from "@/features/admin/components/AdminShell";
 // instead of the site header.
 export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
-    <ProtectedPage roles={["Admin"]}>
+    <ProtectedPage roles={["Admin"]} standalone>
       <AdminShell>{children}</AdminShell>
     </ProtectedPage>
   );

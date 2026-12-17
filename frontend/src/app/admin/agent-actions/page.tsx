@@ -1,8 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
-import { clearAuthSession, getValidToken, setRedirectPath } from "@/lib/auth";
+import { clearAuthSession, getValidToken } from "@/lib/auth";
 import { AgentApiError, isAction, isActionList, PendingAction, readAgentResponse } from "@/lib/agent-response";
 import Alert from "@/components/ui/Alert";
 import Button, { ButtonLink } from "@/components/ui/Button";
@@ -19,7 +18,6 @@ export default function AgentActionsPage() {
 }
 
 function PendingActions() {
-  const router = useRouter();
   const [actions, setActions] = useState<PendingAction[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyIds, setBusyIds] = useState<string[]>([]);
@@ -32,10 +30,10 @@ function PendingActions() {
 
   const describeError = useCallback((caught: unknown) => {
     if (caught instanceof AgentApiError && caught.status === 401) {
-      clearAuthSession(); setRedirectPath("/admin/agent-actions"); router.replace("/login");
+      clearAuthSession("expired"); // ProtectedPage then shows "Your session has ended".
     }
     return caught instanceof AgentApiError ? caught.message : "Unable to connect to the server. Please try again.";
-  }, [router]);
+  }, []);
 
   const tokenForRequest = useCallback(() => {
     const token = getValidToken();

@@ -11,6 +11,8 @@ type JwtPayload = {
 
 const authKeys = ["token", "email", "name", "role"];
 const redirectPathKey = "redirectPath";
+// Set when the sign-in ran out (not when the user logged out), so pages can say "Your session has ended".
+const sessionEndedKey = "sessionEnded";
 export const AUTH_SESSION_CHANGED = "mealapp-auth-session-changed";
 
 function isBrowser() {
@@ -28,10 +30,15 @@ export function saveAuthSession(session: AuthSession) {
   sessionStorage.setItem("email", session.email);
   sessionStorage.setItem("name", session.name);
   sessionStorage.setItem("role", session.role);
+  sessionStorage.removeItem(sessionEndedKey);
   window.dispatchEvent(new Event(AUTH_SESSION_CHANGED));
 }
 
-export function clearAuthSession() {
+/**
+ * Signs the user out. Pass "expired" when the sign-in ran out (the token expired or the server
+ * answered 401), so protected pages can explain that instead of silently going to the login page.
+ */
+export function clearAuthSession(reason: "signed-out" | "expired" = "signed-out") {
   if (!isBrowser()) {
     return;
   }
@@ -41,7 +48,44 @@ export function clearAuthSession() {
     sessionStorage.removeItem(key);
     localStorage.removeItem(key);
   });
+
+  if (reason === "expired" && hadSession) {
+    sessionStorage.setItem(sessionEndedKey, "expired");
+  } else if (reason === "signed-out" && hadSession) {
+    // A real log out. (Checks that find no session leave an "expired" note alone.)
+    sessionStorage.removeItem(sessionEndedKey);
+  }
+
   if (hadSession) window.dispatchEvent(new Event(AUTH_SESSION_CHANGED));
+}
+
+/** Forgets that the sign-in ran out, once the user has seen the message and moved on. */
+export function clearSessionEndedNote() {
+  if (!isBrowser()) {
+    return;
+  }
+
+  // An expired sign-in may still be stored (for example after the computer slept); it counts as the same note.
+  authKeys.forEach((key) => sessionStorage.removeItem(key));
+  sessionStorage.removeItem(sessionEndedKey);
+}
+
+/**
+ * True when the user was signed in in this tab and the sign-in ran out: either it was cleared as
+ * "expired", or an expired token is still stored (for example after the computer slept).
+ * Only reads storage, so it is safe to call while React renders.
+ */
+export function sessionHasExpired() {
+  if (!isBrowser()) {
+    return false;
+  }
+
+  if (sessionStorage.getItem(sessionEndedKey) === "expired") {
+    return true;
+  }
+
+  const token = sessionStorage.getItem("token");
+  return token !== null && isJwtExpired(token);
 }
 
 export function getValidToken() {
@@ -52,7 +96,7 @@ export function getValidToken() {
   const token = sessionStorage.getItem("token");
 
   if (!token || isJwtExpired(token)) {
-    clearAuthSession();
+    clearAuthSession(token ? "expired" : "signed-out");
     return null;
   }
 
