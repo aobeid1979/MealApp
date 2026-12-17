@@ -21,6 +21,11 @@
   :focus-visible {
     @apply outline-none ring-2 ring-brand-500 ring-offset-2 ring-offset-white;
   }
+
+  /* The target of "Skip to main content": focusable by script only, no ring around the whole page. */
+  main:focus {
+    @apply outline-none;
+  }
 }
 
 @layer components {
@@ -78,14 +83,6 @@
     @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60;
   }
 
-  .btn-sm {
-    @apply px-3 py-1.5 text-xs;
-  }
-
-  .btn-lg {
-    @apply px-5 py-2.5 text-base;
-  }
-
   .primary-button {
     @apply btn bg-brand-700 text-white shadow-card hover:bg-brand-800 active:bg-brand-900 disabled:hover:bg-brand-700;
   }
@@ -105,6 +102,30 @@
   /* A filled red button, only for the final "yes, delete" in a confirmation dialog. */
   .danger-solid-button {
     @apply btn bg-danger-600 text-white shadow-card hover:bg-danger-700 active:bg-danger-800 disabled:hover:bg-danger-600;
+  }
+
+  /* "Skip to main content": hidden until a keyboard user tabs to it, then shown at the top left. */
+  .skip-link {
+    @apply sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-white focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:text-brand-800 focus:shadow-overlay;
+  }
+
+  /* The − and + buttons next to a number, such as servings. */
+  .stepper-button {
+    @apply flex h-9 w-9 items-center justify-center rounded-md border border-neutral-300 bg-white text-lg font-semibold text-neutral-700 transition hover:border-brand-600 hover:text-brand-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-neutral-300 disabled:hover:text-neutral-700;
+  }
+
+  /* A checkbox with its text; the whole row can be tapped. */
+  .check-row {
+    @apply flex cursor-pointer items-center gap-3;
+  }
+
+  /* Sizes come after the colours above, so they win over the padding every colour style gets from .btn. */
+  .btn-sm {
+    @apply px-3 py-1.5 text-xs;
+  }
+
+  .btn-lg {
+    @apply px-5 py-2.5 text-base;
   }
 
   /* ---------- Form fields ---------- */
@@ -201,10 +222,41 @@
   }
 
   .admin-list-actions {
-    @apply flex flex-wrap gap-2 sm:justify-end;
+    @apply flex flex-wrap gap-2 sm:justify-end lg:justify-start 2xl:justify-end;
   }
 
   .admin-list-button {
     @apply btn-sm;
+  }
+}
+
+/* ---------- Touch screens ----------
+   Fingers need bigger targets than a mouse: at least 44 px high for every button, field and
+   checkbox row. Fields also use 16 px text, so phones do not zoom in when one is tapped. */
+@media (pointer: coarse) {
+  .btn,
+  .btn-sm,
+  .btn-lg {
+    min-height: 2.75rem;
+  }
+
+  .form-input {
+    min-height: 2.75rem;
+    font-size: 1rem;
+  }
+
+  .check-row {
+    min-height: 2.75rem;
+  }
+
+  .stepper-button {
+    height: 2.75rem;
+    width: 2.75rem;
+  }
+
+  .touch-target {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
   }
 }

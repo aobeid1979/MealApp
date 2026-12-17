@@ -40,7 +40,7 @@ export default function Home() {
               organized shopping lists.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/recipes" className="primary-button bg-emerald-600 hover:bg-emerald-700">
+              <Link href="/recipes" className="primary-button">
                 Browse Recipes
               </Link>
               <Link
@@ -159,6 +159,7 @@ export default function Home() {
               backgroundImage:
                 "url(https://images.unsplash.com/photo-1556911220-bff31c812dba)"
             }}
+            role="img"
             aria-label="Kitchen preparation"
           />
         </div>
@@ -176,7 +177,7 @@ export default function Home() {
           <p className="text-sm font-semibold text-slate-950">Support</p>
           <Link
             href="/support"
-            className="mt-2 inline-flex text-sm font-medium text-emerald-700 transition hover:text-emerald-800"
+            className="touch-target mt-2 inline-flex text-sm font-medium text-emerald-700 transition hover:text-emerald-800"
           >
             meallist.support@gmail.com
           </Link>

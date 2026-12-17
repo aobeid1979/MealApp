@@ -109,7 +109,7 @@ export function CheckboxField({ label, hint, id, ...props }: Omit<FieldProps, "e
 
   return (
     <div>
-      <label htmlFor={fieldId} className="flex items-center gap-2 text-sm text-neutral-800">
+      <label htmlFor={fieldId} className="check-row text-sm text-neutral-800">
         <input type="checkbox" id={fieldId} className="form-checkbox" {...props} />
         {label}
       </label>

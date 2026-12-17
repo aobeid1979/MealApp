@@ -122,8 +122,8 @@ export default function PasswordForm({ mode }: { mode: PasswordMode }) {
       )}
 
       <div className="mt-6 flex flex-wrap gap-4 text-sm">
-        <Link className="underline" href="/login">Back to login</Link>
-        {!forgot && <Link className="underline" href="/forgot-password">Request a new reset link</Link>}
+        <Link className="touch-target underline" href="/login">Back to login</Link>
+        {!forgot && <Link className="touch-target underline" href="/forgot-password">Request a new reset link</Link>}
       </div>
     </section>
   );

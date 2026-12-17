@@ -188,7 +188,7 @@ type SummaryCardProps<T extends { id: number }> = {
 function SummaryCard<T extends { id: number }>({ title, href, linkLabel, list, loadingLabel, errorTitle, count, renderItem }: SummaryCardProps<T>) {
   return (
     <section className="app-card p-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div>
           <h2 className="text-lg font-semibold tracking-normal text-neutral-950">{title}</h2>
           {!list.isLoading && !list.error && <p className="mt-2 text-sm leading-6 text-neutral-600">{count(list.items.length)}</p>}

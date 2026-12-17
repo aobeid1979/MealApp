@@ -71,8 +71,8 @@ export default function ConfirmEmailChangePage() {
         </>
       )}
       <div className="mt-5 flex gap-4">
-        <Link href="/login" className="underline">Sign in</Link>
-        <Link href="/profile" className="underline">Profile</Link>
+        <Link href="/login" className="touch-target underline">Sign in</Link>
+        <Link href="/profile" className="touch-target underline">Profile</Link>
       </div>
     </section>
   );

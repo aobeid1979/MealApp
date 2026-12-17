@@ -67,14 +67,14 @@ export default function ShoppingListItemRow({ item, units, onToggle, onUpdate, o
   return (
     <li className="space-y-3 border-b border-slate-100 pb-3 text-sm last:border-b-0 last:pb-0">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <label className="flex items-center gap-3">
+        <label className="check-row">
           <input
             type="checkbox"
             checked={item.isChecked}
             onChange={() => onToggle(item.id)}
-            className="h-4 w-4 rounded border-slate-300 text-emerald-700"
+            className="h-5 w-5 rounded border-slate-300 text-emerald-700"
           />
-          <span className={item.isChecked ? "font-medium text-slate-400 line-through" : "font-medium text-slate-800"}>
+          <span className={item.isChecked ? "font-medium text-slate-500 line-through" : "font-medium text-slate-800"}>
             {getItemName(item)}
           </span>
         </label>

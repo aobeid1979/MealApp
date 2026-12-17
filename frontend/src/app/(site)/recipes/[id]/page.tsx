@@ -231,27 +231,27 @@ export default function RecipeDetailsPage() {
               <span className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Servings
               </span>
-              <div className="mt-2 flex items-center gap-3">
+              <div className="mt-2 flex items-center gap-3" role="group" aria-label="Servings">
                 <button
                   type="button"
-                  onClick={() =>
-                    setSelectedServings((currentServings) =>
-                      Math.max(1, currentServings - 1)
-                    )
-                  }
-                  className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-300 bg-white text-lg font-semibold text-slate-700 transition hover:border-emerald-600 hover:text-emerald-700"
+                  onClick={() => setSelectedServings((currentServings) => Math.max(1, currentServings - 1))}
+                  disabled={selectedServings <= 1}
+                  aria-label="Fewer servings"
+                  className="stepper-button"
                 >
-                  -
+                  −
                 </button>
-                <span className="min-w-8 text-center font-medium text-slate-900">
+                {/* Read out after each change, for example "3 servings". */}
+                <span className="min-w-8 text-center font-medium text-slate-900" aria-live="polite" aria-atomic="true">
                   {selectedServings}
+                  <span className="sr-only"> {selectedServings === 1 ? "serving" : "servings"}</span>
                 </span>
                 <button
                   type="button"
-                  onClick={() =>
-                    setSelectedServings((currentServings) => currentServings + 1)
-                  }
-                  className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-300 bg-white text-lg font-semibold text-slate-700 transition hover:border-emerald-600 hover:text-emerald-700"
+                  onClick={() => setSelectedServings((currentServings) => Math.min(50, currentServings + 1))}
+                  disabled={selectedServings >= 50}
+                  aria-label="More servings"
+                  className="stepper-button"
                 >
                   +
                 </button>

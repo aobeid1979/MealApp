@@ -88,6 +88,9 @@ export default function AdminShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen lg:pl-64">
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
       {/* Large screens: fixed sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-neutral-200 bg-white px-4 py-5 lg:flex">
         <div className="px-2">{brand}</div>
@@ -127,7 +130,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
         </div>
       )}
 
-      <main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-10 lg:py-10">{children}</main>
+      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-10 lg:py-10">{children}</main>
     </div>
   );
 }

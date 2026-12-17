@@ -212,7 +212,9 @@ export default function CrudSection<T extends { id: number }, TInput>({
           <div className="admin-list-scroll">
             {list.items.map((item) => (
               <article key={item.id} className="admin-list-item">
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                {/* Side by side when the list is wide (phones in landscape, tablets, very wide screens);
+                    stacked when the list shares the row with the form and is narrow. */}
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between lg:flex-col lg:justify-start 2xl:flex-row 2xl:justify-between">
                   <div className="min-w-0">{renderDetails(item)}</div>
 
                   <div className="admin-list-actions">

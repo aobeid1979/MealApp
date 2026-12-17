@@ -247,7 +247,7 @@ export default function SupportPage() {
           </p>
           <a
             href="mailto:meallist.support@gmail.com"
-            className="mt-2 inline-flex text-sm font-medium text-emerald-700 transition hover:text-emerald-800"
+            className="touch-target mt-2 inline-flex text-sm font-medium text-emerald-700 transition hover:text-emerald-800"
           >
             meallist.support@gmail.com
           </a>
